@@ -322,7 +322,8 @@ class MainWindow(QMainWindow):
         g = QGroupBox("얼굴 입력"); f = QFormLayout(g)
         self.cmb_source = QComboBox()
         for k, t in SOURCE_LABELS.items():
-            self.cmb_source.addItem(t + ("  (추천)" if k == "vts" else ""), k)
+            if k != "webcam":      # 웹캠 직접 입력은 숨김 (이미 웹캠을 쓰는 설정이면 그때만 보여요)
+                self.cmb_source.addItem(t + ("  (추천)" if k == "vts" else ""), k)
         self.spn_cam = QSpinBox(); self.spn_cam.setRange(0, 9)
         self.lbl_cam = QLabel("카메라 번호")
         f.addRow("어디서 받을까요", self.cmb_source); f.addRow(self.lbl_cam, self.spn_cam)
@@ -471,6 +472,8 @@ class MainWindow(QMainWindow):
         except AppError as e:
             self.error(str(e)); return
         c = self.cfg
+        if c["input"]["source"] == "webcam" and self.cmb_source.findData("webcam") < 0:
+            self.cmb_source.addItem(SOURCE_LABELS["webcam"] + "  (고급)", "webcam")
         self.cmb_source.setCurrentIndex(max(0, self.cmb_source.findData(c["input"]["source"])))
         self.spn_cam.setValue(int(c.get("camera", 0))); self.spn_vfps.setValue(int(c["input"]["vts_fps"]))
         self.txt_host.setText(c["vts"]["host"]); self.spn_port.setValue(int(c["vts"]["port"]))

@@ -22,7 +22,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-APP_VERSION = "0.9.4-beta"
+APP_VERSION = "0.9.5-beta"
 MODEL_VERSION = 3
 
 # ----------------------------------------------------------------------------
@@ -1058,6 +1058,74 @@ def validate_motions(cfg, names=None):
     return warns
 
 
+# 웹캠 전용 값(bs:) → 비슷한 VTS 기본 입력값.  VTS값 ≈ base + k × 웹캠값 (대략적인 대응이라 범위는 조정 가능)
+BS_TO_VTS = {
+    "eyeWideLeft": ("EyeOpenLeft", 0.85, 0.3), "eyeWideRight": ("EyeOpenRight", 0.85, 0.3),
+    "eyeBlinkLeft": ("EyeOpenLeft", 1.0, -1.0), "eyeBlinkRight": ("EyeOpenRight", 1.0, -1.0),
+    "eyeSquintLeft": ("EyeOpenLeft", 1.0, -0.5), "eyeSquintRight": ("EyeOpenRight", 1.0, -0.5),
+    "jawOpen": ("MouthOpen", 0.0, 1.0),
+    "mouthSmileLeft": ("MouthSmile", 0.5, 0.5), "mouthSmileRight": ("MouthSmile", 0.5, 0.5),
+    "mouthFrownLeft": ("MouthSmile", 0.5, -0.5), "mouthFrownRight": ("MouthSmile", 0.5, -0.5),
+    "browInnerUp": ("Brows", 0.5, 0.5), "browOuterUpLeft": ("BrowLeftY", 0.5, 0.5),
+    "browOuterUpRight": ("BrowRightY", 0.5, 0.5),
+    "browDownLeft": ("BrowLeftY", 0.5, -0.5), "browDownRight": ("BrowRightY", 0.5, -0.5),
+    "cheekPuff": ("CheekPuff", 0.0, 1.0), "tongueOut": ("TongueOut", 0.0, 1.0),
+    "mouthLeft": ("MouthX", 0.0, -1.0), "mouthRight": ("MouthX", 0.0, 1.0),
+}
+
+
+def adapt_motions(motions, source=None, names=None):
+    """웹캠이 아닌 입력에서 웹캠 전용 값(bs:이름)을 쓰는 움직임을 그 입력의 값(in:이름)으로 바꿔요.
+    VBridger: 같은 이름(대소문자 무시)의 출력이 있으면 그대로, 없으면 VTS 이름으로.
+    반환: (바뀐 motions, 안내 문구 목록). 원본은 건드리지 않아요."""
+    import copy as _copy
+    source = source or SOURCE
+    out, notes = [], []
+    if source == "webcam":
+        return _copy.deepcopy(motions), notes
+    low = {n.lower(): n for n in (names or [])}
+    for mc in motions:
+        mc = _copy.deepcopy(mc)
+        # "in:eyeWideLeft"처럼 in:으로 적은 웹캠 값도 웹캠 전용으로 봐요
+        drv = ["bs:" + d[3:] if d.startswith("in:") and d[3:] in BLENDSHAPE_NAMES else d for d in motion_drivers(mc)]
+        if not any(d.startswith("bs:") for d in drv):
+            out.append(mc); continue
+        lo, hi = mc.get("input", [0.0, 1.0])
+        new, rng, skipped, used_f = [], None, [], None
+        for d in drv:
+            if not d.startswith("bs:"):
+                new.append(d); continue
+            bs = d[3:]
+            if source == "vbridger" and bs.lower() in low:
+                f, target = (0.0, 1.0), low[bs.lower()]
+            elif bs in BS_TO_VTS:
+                target, base, k = BS_TO_VTS[bs]
+                f = (base, k)
+                if names is not None and target not in names and target.lower() in low:
+                    target = low[target.lower()]
+            else:
+                skipped.append(bs); continue
+            if used_f is not None and f != used_f:
+                skipped.append(bs); continue
+            used_f = f
+            if f"in:{target}" not in new:
+                new.append(f"in:{target}")
+        if used_f is not None:
+            b, k = used_f
+            rng = [round(b + k * lo, 3), round(b + k * hi, 3)]
+            mc["input"] = rng
+        if not new:
+            notes.append(f"{mc.get('param')}: 웹캠 전용 값 {skipped}에 맞는 값이 없어요. 표정이나 다른 얼굴 값으로 골라 주세요.")
+            out.append(mc); continue
+        mc["driven_by"] = new[0] if len(new) == 1 else new
+        notes.append(f"{mc.get('param')}: 웹캠 값 {[d[3:] for d in drv if d.startswith('bs:')]} → "
+                     f"{[d[3:] for d in new if d.startswith('in:')]}"
+                     + (f" (범위 {rng[0]:g}~{rng[1]:g})" if rng else "")
+                     + (f", 대응 없음: {skipped}" if skipped else ""))
+        out.append(mc)
+    return out, notes
+
+
 def detected_labels(cfg):
     """감지 모델을 학습할 레이블: on/off action이 있거나, motions의 입력으로 쓰이는 레이블."""
     used = {d for mc in cfg.get("motions", []) for d in motion_drivers(mc) if not is_input_driver(d)}
@@ -1704,6 +1772,12 @@ class LiveSession(_BaseSession):
         bundle = load_model()
         self.dets = bundle["detectors"]
         self.names = bundle["features"]
+        motions, notes = adapt_motions(cfg.get("motions", []), SOURCE, self.names)
+        for n in notes:
+            log(f"[안내] {n}")
+        if notes:
+            cfg = dict(cfg, motions=motions)
+            self.cfg = cfg
         validate_motions(cfg, self.names)
         self.trig = [l for l in trigger_labels(cfg) if l in self.dets.labels]
         groups = {l["name"]: l["group"] for l in cfg["labels"] if l["name"] in self.trig}

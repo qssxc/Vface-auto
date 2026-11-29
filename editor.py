@@ -261,7 +261,7 @@ class MotionCard(QFrame):
             self.direction.setCurrentIndex(1 if r[1] < r[0] else 0)
         self.smooth.setValue(nearest(SMOOTH, (self.m.get("attack", 0.2), self.m.get("release", 1.0))))
         self.param.setText(self.m.get("param", ""))
-        self.init = {"strength": self.strength.value(), "speed": self.speed.value(), "smooth": self.smooth.value(),
+        self.init = {"driver": self.driver.currentData(), "strength": self.strength.value(), "speed": self.speed.value(), "smooth": self.smooth.value(),
                      "idle": self.idle.isChecked(), "dir": self.direction.currentIndex()}
         for w in (self.strength.valueChanged, self.speed.valueChanged, self.smooth.valueChanged, self.idle.toggled,
                   self.param.textChanged, self.driver.currentIndexChanged, self.direction.currentIndexChanged):
@@ -305,6 +305,8 @@ class MotionCard(QFrame):
         m["param"] = self.param.text().strip()
         d = self.driver.currentData()
         if d and d != "__multi__":
+            if d != self.init.get("driver"):
+                m.pop("input", None)        # 입력을 바꾸면 이전 입력에 맞춘 범위는 버려요
             m["driven_by"] = d
         s, i = self.strength.value(), self.init
         if m["type"] == "wag":
@@ -477,10 +479,13 @@ class ExpressionEditor(QWidget):
         self.labels.set_choices(ex, hk, loaded=bool(info))
         self.labels.load(self.cfg["labels"], counts if counts is not None else core.sample_counts())
         self.motions.set_driver_choices(self.labels.names(), self._input_names(info))
-        self.motions.load(self.cfg.get("motions", []))
+        motions, notes = core.adapt_motions(self.cfg.get("motions", []), core.SOURCE,
+                                            self._input_names(info) or None)
+        self.motions.load(motions)
         self._loading = False
-        self.dirty = False
-        self.status.setText("")
+        self.dirty = bool(notes)
+        self.status.setText("<span style='color:#d98a00'>웹캠 전용 값을 지금 입력의 값으로 바꿨어요. "
+                            "[저장]을 누르면 반영돼요.</span><br>" + "<br>".join(notes) if notes else "")
         self.vts_state.setText(f"VTS 모델 <b>{info.get('model', '')}</b>의 표정 {len(ex)}개, 핫키 {len(hk)}개를 불러왔어요." if info else
                                "VTS 표정 목록을 아직 불러오지 않았어요. 위 버튼으로 불러오면 드롭다운에서 고를 수 있어요.")
 

@@ -206,9 +206,12 @@ class InputPage(Page):
             "아이폰을 <b>VBridger</b>에 연결해서 쓰고 있다면 고르세요. VBridger가 VTS로 보내는 값을 그대로 받아요. "
             "VBridger에서 <b>Connect</b>와 <b>Start Sending</b>을 먼저 눌러 두세요. "
             "VBridger 설정 파일을 바꾸면 다시 녹화·학습해야 해요."), "#fbfbfb"))
-        v.addWidget(card(self._opt(self.r_cam,
+        self.cam_card = card(self._opt(self.r_cam,
             "이 도구가 웹캠을 직접 열어서 얼굴을 더 세밀하게(51가지 값) 읽어요. 대신 <b>VTS가 같은 웹캠을 쓰고 있으면 "
-            "카메라를 열 수 없어요</b>. VTS는 아이폰 트래킹, 이 도구는 웹캠처럼 나눠 쓸 때 고르세요."), "#fbfbfb"))
+            "카메라를 열 수 없어요</b>. VTS는 아이폰 트래킹, 이 도구는 웹캠처럼 나눠 쓸 때 고르세요."), "#fbfbfb")
+        v.addWidget(self.cam_card)
+        # 웹캠 직접 입력은 숨겨요. 이미 웹캠을 쓰는 설정일 때만 보여요.
+        self.cam_card.setVisible(wiz.cfg["input"]["source"] == "webcam")
         self.warn = para("", "#d98a00"); v.addWidget(self.warn)
         v.addStretch(1)
         {"webcam": self.r_cam, "vbridger": self.r_vb}.get(wiz.cfg["input"]["source"], self.r_vts).setChecked(True)
@@ -229,7 +232,7 @@ class InputPage(Page):
             self.warn.setText(f"VBridger는 안 보이지만 다른 플러그인 값이 있어요 ({', '.join(makers)}). "
                               "VBridger를 쓰려면 VBridger에서 Connect → Start Sending을 누른 뒤 이전 단계에서 다시 확인하세요.")
         elif info and not info.get("inputs"):
-            self.warn.setText("VTS에서 트래킹 값을 받지 못했어요. VTS 트래킹이 켜져 있는지 확인하거나 웹캠을 골라 주세요.")
+            self.warn.setText("VTS에서 트래킹 값을 받지 못했어요. VTS에서 카메라나 아이폰 트래킹이 켜져 있는지 확인해 주세요.")
         else:
             self.warn.setText("")
 

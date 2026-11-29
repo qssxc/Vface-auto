@@ -16,6 +16,7 @@ xvfb-run -a python tests/test_hotkeys.py   # 전역 단축키 (리눅스는 가�
 python tests/test_vbridger.py      # VBridger 입력: 커스텀 입력·정규화·값 움직임으로 얼굴 판단·녹화 → 학습 → 실행
 python tests/test_wizard_vbridger.py  # 마법사가 VBridger를 알아보고 골라 두는지
 python tests/test_plugin_ids.py    # 플러그인 이름 규칙(3~32자), 이전 기본값 "me" 자동 수정
+python tests/test_adapt.py         # 웹캠 전용 값 → VTS/VBridger 값 자동 변환, 웹캠 선택지 숨김
 python tests/test_encoding.py      # 영어 윈도우처럼 한글을 못 쓰는 출력에서도 멈추지 않는지
 python tests/test_status.py        # 상태 표시·문제 보고 정보·로그 파일·쉬운 오류 문구 (test_wizard 다음에)
 python tests/test_shutdown.py      # 종료할 때 백그라운드 작업이 남아 있어도 강제 종료되지 않는지
