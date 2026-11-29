@@ -1,0 +1,8 @@
+mediapipe>=0.10.14
+opencv-python
+numpy
+scikit-learn>=1.3
+joblib
+websocket-client
+PySide6>=6.5
+pynput>=1.7.6

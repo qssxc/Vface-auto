@@ -1,0 +1,18 @@
+# 테스트
+
+웹캠·VTS 없이 돌아가는 테스트예요. 가짜 입력(`FakeSource`)과 가짜 VTube Studio 서버(`mock_vts.py`)를 써요.
+
+```bash
+pip install websockets          # 가짜 VTS 서버용
+python tests/test_webcam_live.py   # v4 데이터 이전 → 학습 → 실시간 + 수동 조작 양보 (먼저 실행)
+python tests/test_vts_source.py    # VTS 트래킹 입력으로 녹화 → 학습 → 실행, 표정 on/off 전환
+python tests/test_commands.py      # 모두 끄기·일시정지·단축키 겹침 경고
+python tests/test_mine_v5.py       # 방송 후보 찾기·새 패턴·반영
+python tests/test_gui.py           # GUI 각 탭 화면 (/tmp/gui_*.png)
+python tests/test_wizard.py        # 처음 설정 마법사 전체 흐름 (/tmp/wiz_*.png)
+python tests/test_wizard_main.py   # 첫 실행 시 마법사 자동 열기 → 테스트 시작 (test_wizard 다음에)
+python tests/test_editor.py        # 표정·움직임 탭 편집·저장 (test_wizard 다음에, /tmp/ed_*.png)
+xvfb-run -a python tests/test_hotkeys.py   # 전역 단축키 (리눅스는 가상 디스플레이 필요)
+```
+테스트 데이터는 `/tmp/app_webcam`, `/tmp/app_vts`에 만들어져요.
+python tests/test_status.py        # 상태 표시·문제 보고 정보·로그 파일·쉬운 오류 문구 (test_wizard 다음에)

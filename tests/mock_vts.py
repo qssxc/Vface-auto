@@ -1,0 +1,80 @@
+"""가짜 VTube Studio API 서버 (상태 유지: 표정 on/off, 핫키, 파라미터, 이벤트, 트래킹 입력값)."""
+import asyncio, json, threading, time
+
+class MockVTS:
+    def __init__(self, port=8001):
+        self.port = port
+        self.expr = {}                     # file -> active
+        self.hotkeys = []                  # [{name, hotkeyID, type, file}]
+        self.params = {}
+        self.injects = []
+        self.log = []                      # (t, messageType, data)
+        self.inputs = lambda: {}           # 트래킹 값 공급 함수
+        self.face_found = True
+        self.subs = []                     # (ws, eventName)
+        self.loop = None
+        threading.Thread(target=self._run, daemon=True).start()
+        time.sleep(0.6)
+
+    def _run(self):
+        import websockets
+        async def main():
+            self.loop = asyncio.get_running_loop()
+            async with websockets.serve(self._handler, "localhost", self.port):
+                await asyncio.Future()
+        asyncio.run(main())
+
+    async def _event(self, name, data):
+        for ws, ev in list(self.subs):
+            if ev == name:
+                try:
+                    await ws.send(json.dumps({"apiName": "VTubeStudioPublicAPI", "messageType": name, "data": data}))
+                except Exception:
+                    pass
+
+    def _toggle_hotkey(self, h):
+        if h.get("type") == "ToggleExpression" and h.get("file"):
+            self.expr[h["file"]] = not self.expr.get(h["file"], False)
+
+    async def _handler(self, ws):
+        async for raw in ws:
+            m = json.loads(raw); mt = m["messageType"]; d = {}; data = m.get("data") or {}
+            self.log.append((time.monotonic(), mt, data))
+            if mt == "AuthenticationTokenRequest": d = {"authenticationToken": "TOK"}
+            elif mt == "AuthenticationRequest": d = {"authenticated": True}
+            elif mt == "HotkeysInCurrentModelRequest": d = {"availableHotkeys": [dict(h, keyCombination=[]) for h in self.hotkeys]}
+            elif mt == "ExpressionStateRequest": d = {"expressions": [{"name": f.split(".")[0], "file": f, "active": a} for f, a in self.expr.items()]}
+            elif mt == "ExpressionActivationRequest": self.expr[data["expressionFile"]] = bool(data["active"])
+            elif mt == "HotkeyTriggerRequest":
+                h = next((h for h in self.hotkeys if h["hotkeyID"] == data["hotkeyID"]), None)
+                if h:
+                    self._toggle_hotkey(h)
+                    await self._event("HotkeyTriggeredEvent", {"hotkeyID": h["hotkeyID"], "hotkeyName": h["name"],
+                        "hotkeyAction": h.get("type"), "hotkeyFile": h.get("file", ""), "hotkeyTriggeredByAPI": True})
+            elif mt == "EventSubscriptionRequest":
+                self.subs.append((ws, data["eventName"])); d = {"subscribedEventCount": 1, "subscribedEvents": [data["eventName"]]}
+            elif mt == "ParameterCreationRequest": self.params[data["parameterName"]] = data; d = {"parameterName": data["parameterName"]}
+            elif mt == "InjectParameterDataRequest": self.injects.append({p["id"]: p["value"] for p in data["parameterValues"]})
+            elif mt == "InputParameterListRequest":
+                vals = self.inputs()
+                d = {"modelLoaded": True, "customParameters": [],
+                     "defaultParameters": [{"name": k, "addedBy": "VTube Studio", "value": v, "min": -1, "max": 1, "defaultValue": 0} for k, v in vals.items()]}
+            elif mt == "FaceFoundRequest": d = {"found": self.face_found}
+            elif mt == "APIStateRequest": d = {"active": True, "vTubeStudioVersion": "1.28.15", "currentSessionAuthenticated": False}
+            elif mt == "CurrentModelRequest": d = {"modelLoaded": True, "modelName": "TestFox", "modelID": "m1"}
+            await ws.send(json.dumps({"apiName": "VTubeStudioPublicAPI", "requestID": m["requestID"],
+                                      "messageType": mt.replace("Request", "Response"), "data": d}))
+
+    # ---- 테스트에서 '사용자가 직접 누른 것'처럼 흉내내기
+    def user_hotkey(self, name):
+        h = next(h for h in self.hotkeys if h["name"] == name)
+        self._toggle_hotkey(h)
+        asyncio.run_coroutine_threadsafe(self._event("HotkeyTriggeredEvent", {
+            "hotkeyID": h["hotkeyID"], "hotkeyName": h["name"], "hotkeyAction": h.get("type"),
+            "hotkeyFile": h.get("file", ""), "hotkeyTriggeredByAPI": False}), self.loop).result(2)
+
+    def user_set_expression(self, file, active):
+        self.expr[file] = active
+
+    def count(self, mt):
+        return sum(1 for _, t, _ in self.log if t == mt)

@@ -1,0 +1,74 @@
+{
+  "camera": 0,
+  "input": {
+    "source": "vts",
+    "vts_fps": 30,
+    "vts_exclude_prefixes": ["Mouse", "Hand", "FacePosition"]
+  },
+  "talking_label": "talking",
+  "vts": {
+    "host": "localhost",
+    "port": 8001,
+    "plugin_name": "Auto Expression",
+    "plugin_developer": "tester"
+  },
+  "labels": [
+    { "key": "0", "name": "neutral" },
+    { "key": "1", "name": "talking" },
+
+    { "key": "2", "name": "xd_face", "group": "face",
+      "action": { "type": "expression", "file": "XD.exp3.json" } },
+
+    { "key": "3", "name": "pout", "group": "face",
+      "action": { "type": "expression", "file": "Pout.exp3.json" } },
+
+    { "key": "4", "name": "big_smile",
+      "action": { "type": "expression", "file": "TailWag.exp3.json" } },
+
+    { "key": "5", "name": "sad" }
+  ],
+  "detection": {
+    "on_threshold": 0.75,
+    "off_threshold": 0.45,
+    "hold_frames": 6,
+    "min_active_sec": 0.8,
+    "smoothing": 0.5,
+    "window_frames": 15
+  },
+  "train": {
+    "mix_talking": true
+  },
+  "triggers_enabled": true,
+  "manual": { "enabled": true, "hold_sec": 10, "poll_sec": 0.5 },
+  "hotkeys": {
+    "enabled": true,
+    "pause": "<ctrl>+<alt>+<shift>+p",
+    "mark": "<ctrl>+<alt>+<shift>+m",
+    "release_all": "<ctrl>+<alt>+<shift>+x",
+    "toggle_triggers": "<ctrl>+<alt>+<shift>+t"
+  },
+  "motions": [
+    { "param": "AutoTailWag", "type": "wag", "driven_by": "big_smile",
+      "amplitude": [0, 30], "speed_hz": [1.2, 3.5], "attack": 0.2, "release": 1.0,
+      "idle": { "every": [6, 15], "duration": 1.5, "amplitude": 8, "speed_hz": 1.5 } },
+
+    { "param": "AutoEarDroop", "type": "level", "driven_by": "sad",
+      "range": [0, -20], "attack": 0.4, "release": 1.2 },
+
+    { "param": "AutoEarPerk", "type": "level", "driven_by": ["bs:eyeWideLeft", "bs:eyeWideRight"],
+      "input": [0.2, 0.7], "range": [0, 15], "attack": 0.1, "release": 0.6 }
+  ],
+  "stream": { "thumb_fps": 5, "thumb_width": 160 },
+  "mine": {
+    "episode_on": 0.3,
+    "episode_keep": 0.15,
+    "min_frames": 8,
+    "max_gap": 10,
+    "max_per_label": 40,
+    "novel_min_frames": 15,
+    "novelty_percentile": 99,
+    "novelty_scale": 1.0,
+    "min_cluster_size": 3,
+    "max_clusters": 12
+  }
+}

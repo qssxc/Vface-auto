@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표정 후보 검토</title>
+<style>
+  :root { --ok:#2e9e5b; --no:#d9534f; --re:#d49100; --line:#e2e2de; --sub:#666; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; margin: 0; background: #f6f6f3; color: #222; }
+  header { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line);
+           padding: 12px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  #summary { flex: 1; font-size: 13px; color: var(--sub); }
+  button, select, input { font: inherit; font-size: 13px; }
+  button { cursor: pointer; border: 1px solid #c8c8c4; background: #fff; border-radius: 6px; padding: 4px 10px; }
+  button:hover { background: #f0f0ec; }
+  button.primary { background: #2d6cdf; color: #fff; border-color: #2d6cdf; padding: 8px 16px; font-weight: 600; }
+  button.primary:hover { background: #2559b8; }
+  main { max-width: 1400px; margin: 0 auto; padding: 0 20px 60px; }
+  .intro { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 16px 0 0; font-size: 13px; line-height: 1.6; color: #444; }
+  h2 { font-size: 16px; margin: 28px 0 2px; }
+  .hint { color: var(--sub); font-size: 13px; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 8px; transition: border-color .1s; }
+  .card.accept { border-color: var(--ok); background: #f1faf4; }
+  .card.reject { border-color: var(--no); background: #fdf2f1; }
+  .card.reject .thumbs { opacity: .55; }
+  .card.reassign { border-color: var(--re); background: #fff8e8; }
+  .thumbs { display: flex; gap: 4px; }
+  .thumbs img { width: calc(33.33% - 3px); border-radius: 4px; background: #ddd; aspect-ratio: 4 / 3; object-fit: cover; }
+  .thumbs img.peak { outline: 2px solid #2d6cdf; outline-offset: -2px; }
+  .meta { font-size: 12px; color: #555; margin: 6px 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge { background: #eee; border-radius: 4px; padding: 1px 6px; }
+  .badge.warn { background: #ffe7ad; }
+  .badge.mark { background: #d8e6ff; }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .actions select { flex: 1; min-width: 110px; }
+  .bulk { display: flex; gap: 6px; margin: 0 0 10px; }
+  .cluster { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 14px; }
+  .cluster.on { border: 2px solid var(--re); }
+  .cluster .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .mini { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mini figure { margin: 0; width: 150px; cursor: pointer; }
+  .mini img { width: 100%; border-radius: 4px; aspect-ratio: 4 / 3; object-fit: cover; background: #ddd; }
+  .mini figure.off img { opacity: .2; }
+  .mini figure.off figcaption::after { content: " · 뺌"; color: var(--no); }
+  .mini figcaption { font-size: 11px; color: var(--sub); }
+  .empty { color: var(--sub); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>표정 후보 검토</h1>
+  <span id="summary"></span>
+  <button class="primary" id="save">결과 저장 (review.json)</button>
+</header>
+<main id="app"></main>
+<script>
+const DATA = __DATA__;
+
+const state = {};         // 후보 id -> {decision: 'accept'|'reject'|'reassign'|null, assign}
+const clusterState = {};  // 패턴 id -> {mode: 'ignore'|'negative'|'label', label, excluded:Set}
+const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+}
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const thumbs = ep => el("div", { class: "thumbs" },
+  ...ep.thumbs.map((src, i) => el("img", { src, loading: "lazy", alt: "", class: i === 1 ? "peak" : "" })));
+
+function card(ep, label) {
+  state[ep.id] = { decision: null, assign: "" };
+  const c = el("div", { class: "card" });
+  const sel = el("select", { onchange: e => set(e.target.value ? "reassign" : null, e.target.value) },
+    el("option", { value: "" }, "다른 표정이면…"),
+    ...DATA.all_labels.filter(l => l !== label).map(l => el("option", { value: l }, l)));
+  function set(d, a = "") {
+    const cur = state[ep.id].decision;
+    state[ep.id] = { decision: (cur === d && d !== "reassign") ? null : d, assign: a };
+    c.className = "card" + (state[ep.id].decision ? " " + state[ep.id].decision : "");
+    if (state[ep.id].decision !== "reassign") sel.value = "";
+    summary();
+  }
+  ep._set = set;
+  const weak = ep.peak < 0.7;
+  c.append(
+    thumbs(ep),
+    el("div", { class: "meta" },
+      el("span", { class: "badge" + (weak ? " warn" : "") }, `확률 ${Math.round(ep.peak * 100)}%` + (weak ? " · 애매" : "")),
+      ep.marked ? el("span", { class: "badge mark" }, "표시함") : null,
+      el("span", {}, `${ep.session}  ${fmt(ep.t0)}–${fmt(ep.t1)}`)),
+    el("div", { class: "actions" },
+      el("button", { onclick: () => set("accept") }, "✓ 맞음"),
+      el("button", { onclick: () => set("reject") }, "✗ 아님"),
+      sel));
+  return c;
+}
+
+function clusterBox(cl) {
+  const cs = clusterState[cl.id] = { mode: "ignore", label: "", excluded: new Set() };
+  const box = el("div", { class: "cluster" });
+  const name = el("input", { placeholder: "새 이름 (영문, 예: tongue_out)", style: "display:none" });
+  name.addEventListener("input", () => { cs.label = name.value.trim(); summary(); });
+  const mode = el("select", {
+    onchange: e => {
+      const v = e.target.value;
+      name.style.display = v === "__new" ? "" : "none";
+      if (v === "__ignore") cs.mode = "ignore";
+      else if (v === "__neg") cs.mode = "negative";
+      else if (v === "__new") { cs.mode = "label"; cs.label = name.value.trim(); }
+      else { cs.mode = "label"; cs.label = v; }
+      box.classList.toggle("on", cs.mode !== "ignore");
+      summary();
+    }
+  },
+    el("option", { value: "__ignore" }, "무시"),
+    el("option", { value: "__new" }, "새 레이블로…"),
+    el("option", { value: "__neg" }, "반례로 추가 (이 얼굴에선 아무것도 안 켜짐)"),
+    ...DATA.all_labels.map(l => el("option", { value: l }, `기존 레이블: ${l}`)));
+  box.append(el("div", { class: "row" },
+    el("b", {}, `패턴 ${cl.id + 1}`),
+    el("span", { class: "hint", style: "margin:0" }, `${cl.episodes.length}번 등장` + (cl.marked ? ` · 표시 ${cl.marked}회` : "")),
+    mode, name));
+  const mini = el("div", { class: "mini" });
+  for (const ep of cl.episodes) {
+    const f = el("figure", { title: "눌러서 빼기 / 다시 넣기" },
+      el("img", { src: ep.thumbs[1] || ep.thumbs[0] || "", loading: "lazy", alt: "" }),
+      el("figcaption", {}, `${ep.session} ${fmt(ep.t0)}` + (ep.marked ? " · 표시" : "")));
+    f.addEventListener("click", () => {
+      if (cs.excluded.has(ep.id)) { cs.excluded.delete(ep.id); f.classList.remove("off"); }
+      else { cs.excluded.add(ep.id); f.classList.add("off"); }
+      summary();
+    });
+    mini.append(f);
+  }
+  box.append(mini);
+  return box;
+}
+
+function render() {
+  const app = document.getElementById("app");
+  app.append(el("div", { class: "intro" },
+    `방송 ${DATA.sessions.length}개(${DATA.minutes}분)에서 찾은 후보예요. `,
+    "가운데 사진(파란 테두리)이 가장 강했던 순간이에요. ",
+    "✓를 누르면 그 장면이 학습 데이터에 추가되고, ✗를 누르면 '헷갈리기 쉬운 반례'로 추가돼요. ",
+    "아무것도 안 누른 후보는 반영되지 않아요. 다 고른 뒤 오른쪽 위 [결과 저장]을 누르세요."));
+
+  for (const sec of DATA.label_sections) {
+    const items = sec.items;
+    const s = el("section", {},
+      el("h2", {}, `${sec.label}  후보 ${items.length}개`),
+      el("p", { class: "hint" }, items.length
+        ? `확률이 높은 순서예요. 노란 '애매' 후보는 모델이 가장 헷갈리는 장면이라, 판단해 주면 정확도가 가장 많이 올라요.`
+        : "이 방송에서는 후보를 찾지 못했어요."));
+    if (items.length) {
+      s.append(el("div", { class: "bulk" },
+        el("button", { onclick: () => items.forEach(ep => ep.peak >= 0.9 && state[ep.id].decision !== "accept" && ep._set("accept")) }, "확률 90% 이상 모두 ✓")));
+      const g = el("div", { class: "grid" });
+      for (const ep of items) g.append(card(ep, sec.label));
+      s.append(g);
+    }
+    app.append(s);
+  }
+
+  const s = el("section", {},
+    el("h2", {}, `새로 발견된 표정 패턴  ${DATA.clusters.length}개`),
+    el("p", { class: "hint" }, DATA.clusters.length
+      ? "기존 레이블과 다른데 여러 번 반복된 얼굴이에요. 이름을 붙이면 새 레이블이 되고, 기존 레이블을 고르면 그 표정 데이터로 추가돼요. 사진을 누르면 그 장면만 뺄 수 있어요."
+      : "반복되는 새 패턴은 없었어요."));
+  for (const cl of DATA.clusters) s.append(clusterBox(cl));
+  app.append(s);
+  summary();
+}
+
+function collect() {
+  const decisions = [], errors = [];
+  for (const sec of DATA.label_sections) for (const ep of sec.items) {
+    const st = state[ep.id];
+    if (!st.decision) continue;
+    const label = st.decision === "accept" ? ep.label : st.decision === "reject" ? "other" : st.assign;
+    decisions.push({ id: ep.id, session: ep.session, start: ep.start, end: ep.end, label });
+  }
+  for (const cl of DATA.clusters) {
+    const cs = clusterState[cl.id];
+    if (cs.mode === "ignore") continue;
+    const label = cs.mode === "negative" ? "other" : cs.label;
+    if (!NAME_RE.test(label)) { errors.push(`패턴 ${cl.id + 1}: 이름은 영문으로 시작하고 영문·숫자·_만 쓸 수 있어요.`); continue; }
+    for (const ep of cl.episodes) if (!cs.excluded.has(ep.id))
+      decisions.push({ id: ep.id, session: ep.session, start: ep.start, end: ep.end, label });
+  }
+  return { decisions, errors };
+}
+
+function summary() {
+  const n = { accept: 0, reject: 0, reassign: 0 };
+  for (const st of Object.values(state)) if (st.decision) n[st.decision]++;
+  const cl = Object.values(clusterState).filter(c => c.mode !== "ignore").length;
+  document.getElementById("summary").textContent =
+    `✓ ${n.accept}  ✗ ${n.reject}  다른 표정 ${n.reassign}  ·  패턴 ${cl}개 지정`;
+}
+
+document.getElementById("save").addEventListener("click", () => {
+  const { decisions, errors } = collect();
+  if (errors.length) { alert(errors.join("\n")); return; }
+  if (!decisions.length) { alert("선택한 항목이 없어요."); return; }
+  const blob = new Blob([JSON.stringify({ version: 1, review: DATA.review_id, decisions }, null, 1)], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: "review.json" });
+  document.body.append(a); a.click(); a.remove();
+  document.getElementById("summary").textContent += "  ·  저장됨 → 다운로드 폴더의 review.json";
+});
+
+render();
+</script>
+</body>
+</html>

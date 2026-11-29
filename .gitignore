@@ -1,0 +1,8 @@
+# 얼굴 데이터·모델·VTS 토큰은 올리지 않아요 (개인정보)
+data/
+# 빌드 결과물
+build/
+dist/
+.venv-build/
+__pycache__/
+*.pyc
