@@ -6,4 +6,3 @@ dist/
 .venv-build/
 __pycache__/
 *.pyc
-config.json

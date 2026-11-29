@@ -22,7 +22,7 @@ from vts_core import AppError
 from gui_common import (LogBus, Preview, SessionWorker, StatusWatcher, TaskWorker, friendly_error, hline, note,
                         pretty_combo, to_pixmap)
 
-SOURCE_LABELS = {"webcam": "웹캠 (MediaPipe)", "vts": "VTube Studio 트래킹"}
+SOURCE_LABELS = {"vts": "VTube Studio 트래킹", "vbridger": "VBridger (아이폰)", "webcam": "웹캠 (MediaPipe)"}
 ACTION_LABELS = {"pause": "일시정지", "mark": "표시", "release_all": "모두 끄기", "toggle_triggers": "표정 on/off 전환"}
 C_ACTIVE, C_BAR, C_DRIVER, C_BLOCK, C_PARAM = "#f0b429", "#5b8def", "#9b7fe6", "#9aa0a6", "#3fb47c"
 
@@ -870,7 +870,8 @@ class MainWindow(QMainWindow):
             lines += [f"  {h['name']:<26} {h.get('type', '')}" for h in hk]
             lines += ["", "[표정 파일]  action.type = \"expression\", action.file에 사용"]
             lines += [f"  {e['file']:<32} {'[켜짐]' if e.get('active') else ''}" for e in ex]
-            lines += ["", "[VTS 입력값]  입력 소스가 VTS일 때 학습에 쓰이고, motions에서 \"in:이름\"으로 쓸 수 있어요"]
+            lines += ["", ("[VBridger 입력값]  지금 입력(VBridger)에서 학습에 쓰이고" if core.SOURCE == "vbridger" else
+                           "[VTS 입력값]  입력 소스가 VTS일 때 학습에 쓰이고") + ", motions에서 \"in:이름\"으로 쓸 수 있어요"]
             lines += ["  " + ", ".join(inputs)]
             t.setPlainText("\n".join(lines)); dlg.exec()
         self._run_task(lambda: core.list_vts(cfg), done)

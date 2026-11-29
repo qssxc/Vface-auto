@@ -9,7 +9,7 @@ VTS Auto Expression v5 — 명령줄(CLI) 버전.  GUI는 vts_auto_gui.py (또�
   python vts_auto_expr.py mine [--apply review.json]
   python vts_auto_expr.py list                   # VTS 핫키·표정·입력값 목록
   python vts_auto_expr.py selftest               # 설치(패키징) 점검
-입력 소스는 config.json의 "input": {"source": "webcam" | "vts"} 로 고르거나 --source 로 덮어써요.
+입력 소스는 config.json의 "input": {"source": "webcam" | "vts" | "vbridger"} 로 고르거나 --source 로 덮어써요.
 """
 import argparse
 import sys
@@ -153,7 +153,8 @@ def cmd_list(cfg, args):
     log("\n[표정 파일]  (action.type = \"expression\", action.file에 사용)")
     for e in ex:
         log(f"  - {e['file']:<32} ({e.get('name', '')}){'  [켜짐]' if e.get('active') else ''}")
-    log("\n[VTS 입력값]  (input.source = \"vts\"일 때 학습에 쓰이는 값, motions의 \"in:이름\")")
+    log("\n[VBridger 입력값]  (지금 입력에서 학습에 쓰이는 값, motions의 \"in:이름\")" if core.SOURCE == "vbridger" else
+        "\n[VTS 입력값]  (input.source = \"vts\"일 때 학습에 쓰이는 값, motions의 \"in:이름\")")
     log("  " + ", ".join(inputs))
 
 
@@ -232,7 +233,7 @@ def main(argv=None):
     multiprocessing.freeze_support()
     core.fix_console_encoding()
     ap = argparse.ArgumentParser(description=f"VTS Auto Expression v{core.APP_VERSION}")
-    ap.add_argument("--source", choices=list(core.SOURCES), help="입력 소스 덮어쓰기 (webcam / vts)")
+    ap.add_argument("--source", choices=list(core.SOURCES), help="입력 소스 덮어쓰기 (webcam / vts / vbridger)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("record", help="표정 녹화")
     sub.add_parser("train", help="학습")

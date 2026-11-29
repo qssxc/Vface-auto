@@ -153,7 +153,9 @@ class ConnectPage(Page):
         lines.append(f"VTS에 만들어 둔 표정: <b>{len(ex)}개</b>" + ("" if ex else
                      " &nbsp;<span style='color:#d33'>← 자동으로 켤 표정이 없어요. VTS의 표정(Expression) 편집에서 먼저 만들어 주세요.</span>"))
         ff = info.get("face_found")
-        if ff is True:
+        if info.get("vbridger_found"):
+            lines.append(f"VBridger: <b>연결됨</b> (출력 {len(info.get('vbridger_inputs', []))}개) — 다음 단계에서 VBridger를 고르세요")
+        elif ff is True:
             lines.append("얼굴 트래킹: <b>인식 중</b>")
         elif ff is False:
             lines.append("얼굴 트래킹: <span style='color:#d98a00'>얼굴이 안 보여요</span> (VTS에서 카메라/아이폰 트래킹을 켜 주세요)")
@@ -187,19 +189,24 @@ class InputPage(Page):
         v.addWidget(para("잘 모르겠으면 <b>추천</b>을 그대로 두세요.", "#666"))
         self.grp = QButtonGroup(self)
         self.r_vts = QRadioButton("VTube Studio 트래킹 사용  (추천)")
+        self.r_vb = QRadioButton("VBridger 사용  (아이폰 + VBridger)")
         self.r_cam = QRadioButton("웹캠을 직접 사용  (고급)")
-        for r in (self.r_vts, self.r_cam):
+        for r in (self.r_vts, self.r_vb, self.r_cam):
             f = r.font(); f.setPointSize(12); f.setBold(True); r.setFont(f)
             self.grp.addButton(r)
         v.addWidget(card(self._opt(self.r_vts,
             "VTS가 이미 쓰고 있는 트래킹(웹캠·아이폰·안드로이드)을 그대로 받아요. 카메라를 따로 열지 않아서 "
             "<b>VTS와 부딪히지 않고</b>, 고개 기울이기 같은 동작도 배울 수 있어요.")))
+        v.addWidget(card(self._opt(self.r_vb,
+            "아이폰을 <b>VBridger</b>에 연결해서 쓰고 있다면 고르세요. VBridger가 VTS로 보내는 값을 그대로 받아요. "
+            "VBridger에서 <b>Connect</b>와 <b>Start Sending</b>을 먼저 눌러 두세요. "
+            "VBridger 설정 파일을 바꾸면 다시 녹화·학습해야 해요."), "#fbfbfb"))
         v.addWidget(card(self._opt(self.r_cam,
             "이 도구가 웹캠을 직접 열어서 얼굴을 더 세밀하게(51가지 값) 읽어요. 대신 <b>VTS가 같은 웹캠을 쓰고 있으면 "
             "카메라를 열 수 없어요</b>. VTS는 아이폰 트래킹, 이 도구는 웹캠처럼 나눠 쓸 때 고르세요."), "#fbfbfb"))
         self.warn = para("", "#d98a00"); v.addWidget(self.warn)
         v.addStretch(1)
-        (self.r_cam if wiz.cfg["input"]["source"] == "webcam" else self.r_vts).setChecked(True)
+        {"webcam": self.r_cam, "vbridger": self.r_vb}.get(wiz.cfg["input"]["source"], self.r_vts).setChecked(True)
 
     def _opt(self, radio, desc):
         l = QVBoxLayout(); l.addWidget(radio); d = para(desc, "#555"); d.setContentsMargins(26, 0, 0, 0); l.addWidget(d)
@@ -207,13 +214,32 @@ class InputPage(Page):
 
     def enter(self):
         info = self.wiz.vts_info or {}
-        if info and not info.get("inputs"):
+        if info.get("vbridger_found"):
+            if not self._vb_auto:
+                self._vb_auto = True
+                self.r_vb.setChecked(True)
+            self.warn.setText("VBridger가 연결돼 있어서 VBridger를 골라 뒀어요.")
+        elif info.get("vbridger_inputs"):
+            makers = sorted({by for n, by in info.get("custom_inputs", []) if n in info["vbridger_inputs"]})
+            self.warn.setText(f"VBridger는 안 보이지만 다른 플러그인 값이 있어요 ({', '.join(makers)}). "
+                              "VBridger를 쓰려면 VBridger에서 Connect → Start Sending을 누른 뒤 이전 단계에서 다시 확인하세요.")
+        elif info and not info.get("inputs"):
             self.warn.setText("VTS에서 트래킹 값을 받지 못했어요. VTS 트래킹이 켜져 있는지 확인하거나 웹캠을 골라 주세요.")
         else:
             self.warn.setText("")
 
+    _vb_auto = False
+
     def on_next(self):
-        src = "webcam" if self.r_cam.isChecked() else "vts"
+        src = "webcam" if self.r_cam.isChecked() else ("vbridger" if self.r_vb.isChecked() else "vts")
+        info = self.wiz.vts_info or {}
+        if src == "vbridger" and info and not info.get("vbridger_inputs"):
+            QMessageBox.warning(self, "VBridger 값이 없어요",
+                                "VTS에서 VBridger 값을 찾지 못했어요.\n\n"
+                                "1. VBridger에서 'Connect'를 누르고 VTS에서 플러그인을 '허용'했는지\n"
+                                "2. VBridger에서 'Start Sending'을 눌렀는지 확인한 뒤,\n"
+                                "이전 단계로 돌아가 [다시 확인하기]를 눌러 주세요.")
+            return False
         self.wiz.cfg["input"]["source"] = src
         core.use_source(src)
         return True

@@ -1,4 +1,4 @@
-# VTS Auto Expression  0.9.2-beta
+# VTS Auto Expression  0.9.3-beta
 
 **내 표정을 학습해서** 버튼 대신 표정만으로 VTube Studio 표정·핫키를 켜고 끄고, **꼬리·귀 같은 파라미터를 감정 세기에 따라 연속으로 움직이는** 도구입니다.
 방송을 녹화해 두면 비슷한 표정을 찾아서 학습 데이터를 늘리고, 내가 자주 짓는 새 표정 패턴도 찾아 줘요.
@@ -99,14 +99,15 @@ python vts_auto_expr.py --help  # 명령줄
 - 자동으로 켜고 싶은 표정(.exp3.json)·핫키를 VTS 모델에 만들어 둬요. **[설정] → VTS 핫키·표정·입력값 목록 보기**로 이름을 확인할 수 있어요.
 
 ### 1. 입력 소스 고르기 ([설정] 탭)
-| | VTube Studio 트래킹 | 웹캠 (MediaPipe) |
-|---|---|---|
-| 카메라 | 따로 안 열어요 (VTS와 충돌 없음) | 직접 열어요. **VTS가 웹캠 트래킹 중이면 같은 카메라를 못 쓸 수 있어요** |
-| 입력값 | VTS 기본 파라미터 (MouthSmile, EyeOpenLeft, FaceAngleZ, CheekPuff… 약 18개) | 얼굴 블렌드셰이프 51개 (더 세밀함) |
-| 고개 각도 | **학습에 쓸 수 있음** | 안 됨 |
-| 화면·썸네일 | 트래킹 값으로 그린 얼굴 그림 | 카메라 화면 |
+| | VTube Studio 트래킹 | VBridger (아이폰) | 웹캠 (MediaPipe) |
+|---|---|---|---|
+| 언제 | VTS가 직접 트래킹할 때 (웹캠·아이폰·안드로이드) | 아이폰을 **VBridger**에 연결해서 쓸 때 | VTS와 다른 카메라를 쓸 때 |
+| 카메라 | 따로 안 열어요 | 따로 안 열어요 | 직접 열어요. **VTS가 같은 웹캠을 쓰면 못 열 수 있어요** |
+| 입력값 | VTS 기본 파라미터 (약 18개) | VBridger 출력 전부 (VTS의 '커스텀 입력') | 얼굴 블렌드셰이프 51개 |
+| 고개 각도 | 학습에 쓸 수 있음 | VBridger 출력에 있으면 쓸 수 있음 | 안 됨 |
+| 화면·썸네일 | 트래킹 값으로 그린 얼굴 그림 | 같음 (이름이 같은 출력만 그림에 반영) | 카메라 화면 |
 
-> 입력 소스마다 학습 데이터·모델·방송 녹화가 **따로** 저장돼요(`data\vts\`, `data\webcam\`). 값의 종류가 달라서 섞을 수 없거든요. 소스를 바꾸면 그 소스로 녹화·학습을 새로 해 주세요.
+> 입력 소스마다 학습 데이터·모델·방송 녹화가 **따로** 저장돼요(`data\vts\`, `data\vbridger\`, `data\webcam\`). 값의 종류가 달라서 섞을 수 없거든요. 소스를 바꾸면 그 소스로 녹화·학습을 새로 해 주세요.
 
 ### 2. 표정 녹화 → 학습 ([녹화]·[학습] 탭)
 - [녹화] 탭에서 **입력 켜기** → 표정 버튼을 누르고 그 표정을 10~20초 → 다시 누르면 멈춰요.
@@ -186,14 +187,28 @@ GUI의 [설정] 탭에서 대부분 바꿀 수 있어요. 레이블·액션·mot
 | `idle` | (wag) 감정 없을 때 랜덤 살랑임 |
 
 **VTS 쪽 연결 (처음 한 번)**: 실행하면 VTS에 `AutoTailWag` 같은 파라미터가 생겨요. VTS 모델 설정에서 새 파라미터 매핑을 추가해 **입력 = AutoTailWag, 출력 = 모델의 꼬리 파라미터**로 연결하세요. VTS는 1초 넘게 값이 안 오면 원래대로 돌려서, 도구를 끄면 꼬리도 기본 상태로 돌아가요.
+#### VBridger로 쓰기
+1. VBridger에서 아이폰 앱(ifacialmocap 등)에 연결하고, VTS에 **Connect** → VTS에서 **Allow** → **Start Sending**
+2. 이 도구의 마법사에서 [연결하기]를 누르면 VBridger를 알아보고 입력 방식을 **VBridger**로 골라 둬요 ([설정]에서도 바꿀 수 있어요)
+3. 평소처럼 녹화 → 학습 → 실행
+
+- VBridger 출력은 출력마다 범위(Min~Max)가 달라서 0~1로 맞춰서 학습해요.
+- 아이폰이 VBridger에 연결되면 VTS 자체 트래킹은 보통 꺼져 있어요. 그래서 '얼굴 있음'은 **값이 움직이는지**로 판단해요. 값이 1초 넘게 그대로면 '얼굴 없음'으로 보고 로그에 경고를 남겨요.
+- 이 도구가 만든 꼬리·귀 파라미터와 다른 플러그인 값은 빼요. 'VBridger'라는 이름의 플러그인 값이 없으면 다른 플러그인 값을 쓰고 경고를 띄워요.
+- **VBridger 설정 파일(.vbridger)을 바꾸면** 출력 이름이 달라져요. 학습할 때 이름의 절반 이상이 없으면 실행을 멈추고 다시 녹화·학습하라고 안내해요.
+- 문제가 생기면 [문제 보고용 정보 복사]에 VBridger 출력 목록과 실제 값이 함께 들어가요.
+
 > `"in:eyeWideLeft"`처럼 웹캠 전용 값을 VTS 입력에서 쓰면 경고가 뜨고 0으로 처리돼요. VTS 입력값 이름은 [VTS 목록 보기]에서 확인하세요.
 
 ### 나머지 설정
 | 섹션 | 값 (기본) | 의미 |
 |---|---|---|
-| `input` | `source` (`webcam`) | `webcam` / `vts` |
+| `input` | `source` (`vts`) | `vts` / `vbridger` / `webcam` |
 | | `vts_fps` (30) | VTS에서 값을 받는 횟수/초 (최대 50) |
 | | `vts_exclude_prefixes` | 학습에서 뺄 VTS 입력값 (마우스·손·얼굴 위치) |
+| | `vbridger_added_by` (`auto`) | VBridger 입력으로 쓸 플러그인 이름. `auto`는 'VBridger' 우선, 없으면 다른 플러그인 전부. `all`은 전부 |
+| | `vbridger_normalize` (true) | 출력 범위를 0~1로 맞추기 |
+| | `vbridger_still_sec` (1.0) | 값이 이 시간 넘게 그대로면 '얼굴 없음' |
 | `detection` | `on_threshold` 0.75 / `off_threshold` 0.45 | 켜지는/꺼지는 기준 |
 | | `hold_frames` 6, `min_active_sec` 0.8, `smoothing` 0.5 | 연속 프레임, 최소 유지, 평활화 |
 | | `window_frames` 15 | 시간 창 (바꾸면 다시 학습) |
@@ -208,7 +223,7 @@ GUI의 [설정] 탭에서 대부분 바꿀 수 있어요. 레이블·액션·mot
 ## 명령줄 (CLI)
 ```bash
 vts_auto_cli record | train | run [--dry-run] [--params-only] [--log] | stream-record | mine [--apply review.json] | list | selftest
-vts_auto_cli --source vts run          # 입력 소스 덮어쓰기
+vts_auto_cli --source vts run          # 입력 소스 덮어쓰기 (webcam / vts / vbridger)
 ```
 `run` 창 단축키: `p` 일시정지, `x` 모두 끄기, `t` 전환, `m` 표시, `q` 종료.
 
@@ -230,12 +245,13 @@ packaging/              # vts_auto.spec (PyInstaller), build_windows.bat
 tests/                  # 가짜 입력·가짜 VTS 서버로 돌리는 테스트
 data/
   vts_token.txt, face_landmarker.task
-  webcam/ | vts/        # 입력 소스별: samples.csv, model.joblib, streams/, mine/
+  webcam/ | vts/ | vbridger/   # 입력 소스별: samples.csv, model.joblib, streams/, mine/
 ```
 
 ## 버전 기록
 테스터 배포부터는 `0.9.x-beta` 번호를 써요. 아래 v1~v5는 개발 중 내부 번호예요.
 
+- **0.9.3-beta**: **VBridger 입력** 추가 (VTS 커스텀 입력으로 들어온 VBridger 출력 읽기, 출력 범위 0~1 정규화, VTS 얼굴 인식 대신 값 움직임으로 얼굴 판단, 자기 꼬리·귀 파라미터와 다른 플러그인 값 제외, 출력 이름이 바뀌면 다시 학습 안내, 마법사가 VBridger 자동 감지, 문제 보고 정보에 VBridger 값 포함)
 - **0.9.2-beta**: 첫 테스터 배포 (내부 v5.4.3-beta와 같은 내용)
 - **v5.4.3-beta**: 종료할 때 백그라운드 작업(VTS 상태 확인·표정 목록 불러오기 등)이 남아 있으면 강제 종료되던 문제 수정, GitHub Actions 도구를 Node 24 버전으로
 - **v5.4.2-beta**: 강제 종료돼도 원인이 남도록 Qt 경고·치명 오류와 충돌 위치를 로그에 기록, 종료할 때 백그라운드 작업 정리, 점검에서 Qt 화면 부품 확인, GitHub 빌드는 윈도우 기본 화면으로 확인하고 로그를 항상 출력

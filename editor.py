@@ -455,11 +455,18 @@ class ExpressionEditor(QWidget):
             self.status.setText("<span style='color:#d98a00'>저장하지 않은 변경이 있어요.</span>")
 
     def _changed(self):
-        self.motions.set_driver_choices(self.labels.names(), (self.vts_info or {}).get("inputs", []) if
-                                        core.SOURCE == "vts" else core.BLENDSHAPE_NAMES)
+        self.motions.set_driver_choices(self.labels.names(), self._input_names(self.vts_info or {}))
         self._mark()
 
     _loading = False
+
+    @staticmethod
+    def _input_names(info):
+        if core.SOURCE == "vbridger":
+            return info.get("vbridger_inputs", [])
+        if core.SOURCE == "vts":
+            return info.get("inputs", [])
+        return core.BLENDSHAPE_NAMES
 
     def load(self, cfg, counts=None):
         self._loading = True
@@ -469,8 +476,7 @@ class ExpressionEditor(QWidget):
         hk = [h["name"] for h in info.get("hotkeys", [])]
         self.labels.set_choices(ex, hk, loaded=bool(info))
         self.labels.load(self.cfg["labels"], counts if counts is not None else core.sample_counts())
-        self.motions.set_driver_choices(self.labels.names(), info.get("inputs", []) if core.SOURCE == "vts"
-                                        else core.BLENDSHAPE_NAMES)
+        self.motions.set_driver_choices(self.labels.names(), self._input_names(info))
         self.motions.load(self.cfg.get("motions", []))
         self._loading = False
         self.dirty = False

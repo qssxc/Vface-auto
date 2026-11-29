@@ -11,6 +11,8 @@ class MockVTS:
         self.log = []                      # (t, messageType, data)
         self.inputs = lambda: {}           # 트래킹 값 공급 함수
         self.face_found = True
+        self.custom = lambda: []           # 다른 플러그인(VBridger 등)이 만든 커스텀 입력 [{name, addedBy, value, min, max}]
+        self.plugin_name = "?"
         self.subs = []                     # (ws, eventName)
         self.loop = None
         threading.Thread(target=self._run, daemon=True).start()
@@ -40,8 +42,10 @@ class MockVTS:
         async for raw in ws:
             m = json.loads(raw); mt = m["messageType"]; d = {}; data = m.get("data") or {}
             self.log.append((time.monotonic(), mt, data))
-            if mt == "AuthenticationTokenRequest": d = {"authenticationToken": "TOK"}
-            elif mt == "AuthenticationRequest": d = {"authenticated": True}
+            if mt == "AuthenticationTokenRequest":
+                self.plugin_name = data.get("pluginName", "?"); d = {"authenticationToken": "TOK"}
+            elif mt == "AuthenticationRequest":
+                self.plugin_name = data.get("pluginName", self.plugin_name); d = {"authenticated": True}
             elif mt == "HotkeysInCurrentModelRequest": d = {"availableHotkeys": [dict(h, keyCombination=[]) for h in self.hotkeys]}
             elif mt == "ExpressionStateRequest": d = {"expressions": [{"name": f.split(".")[0], "file": f, "active": a} for f, a in self.expr.items()]}
             elif mt == "ExpressionActivationRequest": self.expr[data["expressionFile"]] = bool(data["active"])
@@ -57,7 +61,10 @@ class MockVTS:
             elif mt == "InjectParameterDataRequest": self.injects.append({p["id"]: p["value"] for p in data["parameterValues"]})
             elif mt == "InputParameterListRequest":
                 vals = self.inputs()
-                d = {"modelLoaded": True, "customParameters": [],
+                own = [{"name": k, "addedBy": self.plugin_name, "value": self.injects[-1].get(k, 0) if self.injects else 0,
+                        "min": v.get("min", 0), "max": v.get("max", 1), "defaultValue": v.get("defaultValue", 0)}
+                       for k, v in self.params.items()]
+                d = {"modelLoaded": True, "customParameters": [dict(p, defaultValue=p.get("defaultValue", 0)) for p in self.custom()] + own,
                      "defaultParameters": [{"name": k, "addedBy": "VTube Studio", "value": v, "min": -1, "max": 1, "defaultValue": 0} for k, v in vals.items()]}
             elif mt == "FaceFoundRequest": d = {"found": self.face_found}
             elif mt == "APIStateRequest": d = {"active": True, "vTubeStudioVersion": "1.28.15", "currentSessionAuthenticated": False}
