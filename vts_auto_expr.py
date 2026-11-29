@@ -13,6 +13,7 @@ VTS Auto Expression v5 — 명령줄(CLI) 버전.  GUI는 vts_auto_gui.py (또�
 """
 import argparse
 import sys
+from pathlib import Path
 
 import vts_core as core
 from vts_core import AppError, log
@@ -202,6 +203,20 @@ def cmd_selftest(cfg, args):
         ok = False
         log(f"  FAIL MediaPipe 엔진: {e}")
     log(f"  템플릿: {'OK' if core.TEMPLATE_PATH.exists() else 'FAIL'} {core.TEMPLATE_PATH}")
+    try:  # GUI가 쓰는 Qt 화면 부품이 들어갔는지
+        import PySide6
+        plat = Path(PySide6.__file__).parent / "plugins" / "platforms"
+        if not plat.exists():
+            plat = Path(PySide6.__file__).parent / "Qt" / "plugins" / "platforms"
+        found = sorted(p.name for p in plat.glob("*")) if plat.exists() else []
+        log(f"  Qt 화면 부품: {', '.join(found) or '없음'}")
+        need = "qwindows" if sys.platform == "win32" else ("qcocoa" if sys.platform == "darwin" else "qxcb")
+        if not any(need in f for f in found):
+            ok = False
+            log(f"  FAIL Qt 화면 부품 {need}이 없어요")
+    except Exception as e:
+        ok = False
+        log(f"  FAIL PySide6: {e}")
     ok = ok and core.TEMPLATE_PATH.exists()
     log("SELFTEST " + ("PASS" if ok else "FAIL"))
     return 0 if ok else 1

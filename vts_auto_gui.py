@@ -900,15 +900,25 @@ class MainWindow(QMainWindow):
             self.chk_params.setChecked(False); self.chk_log.setChecked(False)
             QTimer.singleShot(300, self.toggle_run)
 
-    def closeEvent(self, e):
+    def shutdown(self):
+        """백그라운드 작업을 모두 멈춰요. 돌고 있는 채로 끝나면 Qt가 프로그램을 강제 종료해요."""
+        if getattr(self, "_down", False):
+            return
+        self._down = True
         if self.watcher:
-            self.watcher.stop(); self.watcher.wait(2000)
+            self.watcher.stop(); self.watcher.wait(3000)
         if getattr(self, "_auto_task", None):
             self._auto_task.wait(3000)
+        if getattr(self, "wizard", None):
+            for p in self.wizard.pages:
+                p.leave()
         self.rec_page.leave()
         self._stop_worker()
         if self.task:
-            self.task.wait(3000)
+            self.task.wait(5000)
+
+    def closeEvent(self, e):
+        self.shutdown()
         e.accept()
 
 
@@ -922,17 +932,35 @@ def main():
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vtsauto.expression")
         except Exception:
             pass
+    core.enable_file_log()
+    from PySide6.QtCore import QtMsgType, qInstallMessageHandler
+
+    def qt_msg(mode, ctx, text):  # GUI exe는 콘솔이 없어서 Qt 경고·치명 오류를 로그 파일로 보내요
+        if mode in (QtMsgType.QtWarningMsg, QtMsgType.QtCriticalMsg, QtMsgType.QtFatalMsg):
+            if "propagateSizeHints" not in text:
+                core.log(f"[Qt] {text}")
+    qInstallMessageHandler(qt_msg)
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("VTS Auto Expression")
-    core.enable_file_log()
     if sys.platform == "win32":
         app.setFont(QFont("Malgun Gothic", 9))
     w = MainWindow()
+    app.aboutToQuit.connect(w.shutdown)
     w.show()
     shot = os.environ.get("VTSAUTO_SMOKE_SCREENSHOT")
-    if shot:  # 패키징 점검용: 창을 띄우고 화면을 저장한 뒤 종료
-        QTimer.singleShot(2500, lambda: (w.tabs.setCurrentWidget(w.editor), QTimer.singleShot(500, lambda: (w.grab().save(shot), app.quit()))))
-    return app.exec()
+    if shot:  # 패키징 점검용: 창을 띄우고 화면을 저장한 뒤 정상 종료
+        def finish():
+            modal = QApplication.activeModalWidget()
+            if modal is not None:
+                modal.grab().save(shot.replace(".png", "-dialog.png"))
+                modal.reject()
+            w.tabs.setCurrentWidget(w.editor)
+            QTimer.singleShot(500, lambda: (w.grab().save(shot), core.log("[점검] 화면 저장 완료"), w.close(), app.quit()))
+        QTimer.singleShot(3000, finish)
+    rc = app.exec()
+    w.shutdown()
+    core.log(f"[종료] 정상 종료 (코드 {rc})")
+    return rc
 
 
 if __name__ == "__main__":

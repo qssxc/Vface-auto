@@ -22,7 +22,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-APP_VERSION = "5.4.1-beta"
+APP_VERSION = "5.4.2-beta"
 MODEL_VERSION = 3
 
 # ----------------------------------------------------------------------------
@@ -145,6 +145,12 @@ def enable_file_log(keep=10):
         return d
     _log_file = open(d / f"app_{time.strftime('%Y%m%d')}.log", "a", encoding="utf-8")
     _log_file.write(f"\n===== 시작 {time.strftime('%Y-%m-%d %H:%M:%S')}  v{APP_VERSION} =====\n")
+    _log_file.flush()
+    try:  # 프로그램이 통째로 죽는 경우(강제 종료)에도 마지막 호출 위치를 로그에 남겨요
+        import faulthandler
+        faulthandler.enable(file=_log_file, all_threads=True)
+    except Exception:
+        pass
     prev = sys.excepthook
 
     def hook(t, v, tb):
