@@ -11,6 +11,31 @@ from vts_core import AppError
 # ----------------------------------------------------------------------------
 # 백그라운드 작업
 # ----------------------------------------------------------------------------
+# 프로그램이 만든 모든 백그라운드 작업 목록. 종료할 때 하나라도 돌고 있으면 Qt가 프로그램을 강제 종료해요.
+_THREADS = set()
+
+
+def _track(th):
+    _THREADS.add(th)
+    th.finished.connect(lambda: _THREADS.discard(th))
+
+
+def running_threads():
+    return [t for t in list(_THREADS) if t.isRunning()]
+
+
+def stop_all_threads(timeout_ms=8000):
+    """모든 작업에 멈춤 신호를 보내고 기다려요. 반환: 그래도 안 끝난 작업 목록."""
+    import time
+    for t in running_threads():
+        if hasattr(t, "stop"):
+            t.stop()
+    end = time.monotonic() + timeout_ms / 1000
+    for t in running_threads():
+        t.wait(max(0, int((end - time.monotonic()) * 1000)))
+    return running_threads()
+
+
 class LogBus(QObject):
     line = Signal(str)
 
@@ -22,6 +47,7 @@ class SessionWorker(QThread):
 
     def __init__(self, factory, kind):
         super().__init__()
+        _track(self)
         self.factory, self.kind = factory, kind
         self.session = None
         self._stop = False
@@ -59,6 +85,7 @@ class TaskWorker(QThread):
 
     def __init__(self, fn):
         super().__init__()
+        _track(self)
         self.fn = fn
 
     def run(self):
@@ -221,6 +248,7 @@ class StatusWatcher(QThread):
 
     def __init__(self, get_vcfg, every=3.0):
         super().__init__()
+        _track(self)
         self.get_vcfg, self.every = get_vcfg, every
         self._stop = False
 

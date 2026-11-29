@@ -22,7 +22,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-APP_VERSION = "5.4.2-beta"
+APP_VERSION = "5.4.3-beta"
 MODEL_VERSION = 3
 
 # ----------------------------------------------------------------------------

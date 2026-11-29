@@ -914,8 +914,11 @@ class MainWindow(QMainWindow):
                 p.leave()
         self.rec_page.leave()
         self._stop_worker()
-        if self.task:
-            self.task.wait(5000)
+        from gui_common import stop_all_threads
+        left = stop_all_threads(8000)   # 표정 목록 불러오기·학습 등 남은 작업까지 모두
+        if left:
+            core.log(f"[종료] 끝나지 않은 작업 {len(left)}개: {[type(t).__name__ for t in left]}")
+        self._left_threads = left
 
     def closeEvent(self, e):
         self.shutdown()
@@ -959,7 +962,17 @@ def main():
         QTimer.singleShot(3000, finish)
     rc = app.exec()
     w.shutdown()
-    core.log(f"[종료] 정상 종료 (코드 {rc})")
+    from gui_common import running_threads
+    left = running_threads()
+    core.log(f"[종료] 정상 종료 (코드 {rc})" + (f", 끝나지 않은 작업 {len(left)}개는 기다리지 않고 종료" if left else ""))
+    if left:
+        # 작업이 돌고 있는 채로 Qt 정리가 시작되면 'QThread: Destroyed while thread is still running'으로
+        # 강제 종료돼요. 로그를 저장한 뒤 정리 단계를 건너뛰고 바로 끝내요.
+        try:
+            sys.stdout and sys.stdout.flush()
+        except Exception:
+            pass
+        os._exit(rc)
     return rc
 
 
