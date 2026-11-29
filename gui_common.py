@@ -274,6 +274,10 @@ FRIENDLY = [
      "VTube Studio에 연결할 수 없어요.",
      "VTube Studio가 켜져 있는지, VTS 설정의 ‘Start API (allow plugins)’가 켜져 있는지 확인해 주세요. "
      "포트 번호를 바꿨다면 [설정] → 고급에서 같은 번호로 맞춰 주세요."),
+    (("developer name", "plugin name"),
+     "VTube Studio가 이 도구의 플러그인 이름을 거부했어요.",
+     "[설정] → 고급 설정의 JSON에서 \"vts\"의 plugin_name·plugin_developer가 3~32자인지 확인해 주세요. "
+     "잘 모르겠으면 프로그램 폴더의 config.json을 지우고 다시 실행하면 기본값으로 돌아가요."),
     (("timed out", "timeout", "TimeoutError"),
      "VTube Studio가 응답하지 않아요.",
      "VTS에 허용 창이 떠 있는지 확인하고 ‘Allow’를 눌러 주세요. VTS가 멈춰 있으면 다시 켜 주세요."),

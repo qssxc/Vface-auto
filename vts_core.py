@@ -22,7 +22,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-APP_VERSION = "0.9.3-beta"
+APP_VERSION = "0.9.4-beta"
 MODEL_VERSION = 3
 
 # ----------------------------------------------------------------------------
@@ -269,7 +269,7 @@ DEFAULT_CONFIG = {
               "vbridger_still_sec": 1.0},       # 값이 이 시간 넘게 그대로면 '얼굴 없음'으로 봐요
     "talking_label": "talking",
     "vts": {"host": "localhost", "port": 8001,
-            "plugin_name": "Auto Expression", "plugin_developer": "me"},
+            "plugin_name": "Auto Expression", "plugin_developer": "Vface-auto"},
     "labels": [
         {"key": "0", "name": "neutral"},
         {"key": "1", "name": "talking"},
@@ -301,6 +301,15 @@ SECTIONS = ("input", "vts", "detection", "train", "manual", "hotkeys", "stream",
 # ----------------------------------------------------------------------------
 # 설정
 # ----------------------------------------------------------------------------
+def plugin_ids(vcfg):
+    """VTS는 플러그인 이름·개발자 이름을 3~32자로 받아요. 벗어나면 기본값을 써요 (0.9.3 이전 기본값 "me"는 2자라 거부됨)."""
+    out = []
+    for key in ("plugin_name", "plugin_developer"):
+        v = str(vcfg.get(key) or "").strip()
+        out.append(v if 3 <= len(v) <= 32 else DEFAULT_CONFIG["vts"][key])
+    return tuple(out)
+
+
 def fill_defaults(cfg):
     for k, v in DEFAULT_CONFIG.items():
         if k not in cfg:
@@ -317,6 +326,7 @@ def fill_defaults(cfg):
         raise AppError("config.json의 labels에 같은 name이 중복돼 있어요.")
     for l in cfg["labels"]:
         l.setdefault("group", "face")
+    cfg["vts"]["plugin_name"], cfg["vts"]["plugin_developer"] = plugin_ids(cfg["vts"])
     return cfg
 
 
@@ -492,7 +502,7 @@ def select_custom_inputs(custom, cfg):
     """VTS 커스텀 입력 중 VBridger(또는 다른 트래킹 플러그인) 값을 골라요. 이 도구가 만든 꼬리·귀 값은 빼요
     (자기 출력을 다시 입력으로 배우면 안 돼요)."""
     own = own_param_names(cfg)
-    me = cfg["vts"].get("plugin_name", "")
+    me = plugin_ids(cfg["vts"])[0]
     cand = [p for p in custom if p.get("name") and p["name"] not in own and p.get("addedBy", "") != me]
     want = str(cfg["input"].get("vbridger_added_by", "auto") or "").strip().lower()
     if want in ("", "*", "all"):
@@ -1197,18 +1207,21 @@ class VTSClient:
         return self.request("EventSubscriptionRequest",
                             {"eventName": event_name, "subscribe": True, "config": config or {}})
 
+    def _ids(self):
+        return plugin_ids(self.vcfg)
+
     def _auth(self, token):
+        name, dev = self._ids()
         d = self.request("AuthenticationRequest", {
-            "pluginName": self.vcfg["plugin_name"], "pluginDeveloper": self.vcfg["plugin_developer"],
-            "authenticationToken": token})
+            "pluginName": name, "pluginDeveloper": dev, "authenticationToken": token})
         return bool(d.get("authenticated"))
 
     def authenticate(self):
         if TOKEN_PATH.exists() and self._auth(TOKEN_PATH.read_text().strip()):
             return
         log("[안내] VTube Studio에 뜬 플러그인 허용 팝업에서 'Allow'를 눌러주세요...")
-        d = self.request("AuthenticationTokenRequest", {
-            "pluginName": self.vcfg["plugin_name"], "pluginDeveloper": self.vcfg["plugin_developer"]}, timeout=180)
+        name, dev = self._ids()
+        d = self.request("AuthenticationTokenRequest", {"pluginName": name, "pluginDeveloper": dev}, timeout=180)
         token = d["authenticationToken"]
         DATA_ROOT.mkdir(parents=True, exist_ok=True)
         TOKEN_PATH.write_text(token)

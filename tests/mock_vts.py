@@ -42,6 +42,14 @@ class MockVTS:
         async for raw in ws:
             m = json.loads(raw); mt = m["messageType"]; d = {}; data = m.get("data") or {}
             self.log.append((time.monotonic(), mt, data))
+            bad = [k for k in ("pluginName", "pluginDeveloper") if mt.startswith("Authentication")
+                   and not 3 <= len(str(data.get(k, ""))) <= 32]
+            if bad:                                       # 실제 VTS처럼 3~32자가 아니면 거부
+                await ws.send(json.dumps({"apiName": "VTubeStudioPublicAPI", "requestID": m["requestID"],
+                    "messageType": "APIError", "data": {"errorID": 2 if bad[0] == "pluginName" else 3,
+                    "message": "You didn't provide a developer name or the developer name you provided is invalid. "
+                               "Check the documentation." if bad[0] == "pluginDeveloper" else "Invalid plugin name."}}))
+                continue
             if mt == "AuthenticationTokenRequest":
                 self.plugin_name = data.get("pluginName", "?"); d = {"authenticationToken": "TOK"}
             elif mt == "AuthenticationRequest":

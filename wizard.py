@@ -165,9 +165,14 @@ class ConnectPage(Page):
 
     def _failed(self, msg):
         self.ok = False
+        from gui_common import friendly_error
+        head, todo, _ = friendly_error(msg)
+        known = head != msg.split("\n\n")[0].split("\n")[0]
         self.status.setText("<span style='color:#d33'><b>연결하지 못했어요</b></span><br>"
-                            + msg.split("\n\n")[0].replace("\n", "<br>")
-                            + "<br><br>VTS가 켜져 있는지, ‘Start API (allow plugins)’가 켜져 있는지, 포트 번호가 VTS 설정과 같은지 확인해 주세요.")
+                            + (f"{head}<br><br>{todo}" if known else
+                               msg.split("\n\n")[0].replace("\n", "<br>")
+                               + "<br><br>VTS가 켜져 있는지, ‘Start API (allow plugins)’가 켜져 있는지, "
+                                 "포트 번호가 VTS 설정과 같은지 확인해 주세요."))
         self.wiz.update_nav()
 
     def can_next(self):
