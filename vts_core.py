@@ -22,7 +22,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-APP_VERSION = "5.4-beta"
+APP_VERSION = "5.4.1-beta"
 MODEL_VERSION = 3
 
 # ----------------------------------------------------------------------------
@@ -100,7 +100,26 @@ def log(*parts):
                 _log_file.flush()
             except Exception:
                 pass
-    _log_fn(msg)
+    try:
+        _log_fn(msg)
+    except UnicodeEncodeError:  # 한글을 못 쓰는 콘솔(영어 윈도우·파이프)에서도 멈추지 않게
+        try:
+            enc = getattr(sys.stdout, "encoding", None) or "ascii"
+            print(msg.encode(enc, "replace").decode(enc, "replace"))
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
+def fix_console_encoding():
+    """콘솔/파이프 출력을 UTF-8로 맞추고, 그래도 못 쓰는 글자는 ?로 바꿔요 (영어 윈도우 등에서 멈춤 방지)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 
 def recent_log(n=200):
@@ -129,13 +148,22 @@ def enable_file_log(keep=10):
     prev = sys.excepthook
 
     def hook(t, v, tb):
-        log("[예상치 못한 오류]\n" + "".join(traceback.format_exception(t, v, tb)))
-        prev(t, v, tb)
+        try:
+            log("[예상치 못한 오류]\n" + "".join(traceback.format_exception(t, v, tb)))
+        except Exception:
+            pass
+        try:
+            prev(t, v, tb)
+        except Exception:
+            pass
     sys.excepthook = hook
 
     def thook(args):
-        log(f"[예상치 못한 오류 · 스레드 {args.thread.name if args.thread else '?'}]\n"
-            + "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)))
+        try:
+            log(f"[예상치 못한 오류 · 스레드 {args.thread.name if args.thread else '?'}]\n"
+                + "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)))
+        except Exception:
+            pass
     threading.excepthook = thook
     return d
 

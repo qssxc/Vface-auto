@@ -36,6 +36,12 @@ jobs:
           start /wait "" dist\VTSAutoExpression\VTSAutoExpression.exe
           if not exist gui-smoke.png exit 1
         shell: cmd
+      - name: Clean files created by the tests
+        # 점검하면서 생긴 기본 config.json과 data(로그) 폴더는 빼고 올려요
+        run: |
+          if exist dist\VTSAutoExpression\config.json del /q dist\VTSAutoExpression\config.json
+          if exist dist\VTSAutoExpression\data rmdir /s /q dist\VTSAutoExpression\data
+        shell: cmd
       - uses: actions/upload-artifact@v4
         with:
           name: gui-smoke-screenshot

@@ -23,6 +23,8 @@ copy /Y README.md dist\VTSAutoExpression\ >nul
 
 echo [4/4] Self test...
 dist\VTSAutoExpression\vts_auto_cli.exe selftest || goto :fail
+if exist dist\VTSAutoExpression\config.json del /q dist\VTSAutoExpression\config.json
+if exist dist\VTSAutoExpression\data rmdir /s /q dist\VTSAutoExpression\data
 echo Creating zip (waits if antivirus is still scanning the new exe)...
 powershell -NoProfile -Command "$ok=$false; for($i=1; $i -le 10 -and -not $ok; $i++){ try { Compress-Archive -Force -Path 'dist\VTSAutoExpression' -DestinationPath 'dist\VTSAutoExpression-windows.zip' -ErrorAction Stop; $ok=$true } catch { Write-Host ('  file busy, retry ' + $i + '/10'); Start-Sleep -Seconds 3 } }; if(-not $ok){ exit 1 }"
 if errorlevel 1 (

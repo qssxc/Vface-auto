@@ -215,6 +215,7 @@ def cmd_gui(cfg, args):
 def main(argv=None):
     import multiprocessing
     multiprocessing.freeze_support()
+    core.fix_console_encoding()
     ap = argparse.ArgumentParser(description=f"VTS Auto Expression v{core.APP_VERSION}")
     ap.add_argument("--source", choices=list(core.SOURCES), help="입력 소스 덮어쓰기 (webcam / vts)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -246,7 +247,10 @@ def main(argv=None):
         rc = fn(cfg, args)
         return rc if isinstance(rc, int) else 0
     except AppError as e:
-        print(f"[오류] {e}", file=sys.stderr)
+        try:
+            print(f"[오류] {e}", file=sys.stderr)
+        except Exception:
+            pass
         return 1
 
 

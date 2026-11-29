@@ -15,4 +15,5 @@ python tests/test_editor.py        # 표정·움직임 탭 편집·저장 (test_
 xvfb-run -a python tests/test_hotkeys.py   # 전역 단축키 (리눅스는 가상 디스플레이 필요)
 ```
 테스트 데이터는 `/tmp/app_webcam`, `/tmp/app_vts`에 만들어져요.
+python tests/test_encoding.py      # 영어 윈도우처럼 한글을 못 쓰는 출력에서도 멈추지 않는지
 python tests/test_status.py        # 상태 표시·문제 보고 정보·로그 파일·쉬운 오류 문구 (test_wizard 다음에)

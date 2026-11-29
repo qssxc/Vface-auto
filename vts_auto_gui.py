@@ -915,6 +915,7 @@ class MainWindow(QMainWindow):
 def main():
     import multiprocessing
     multiprocessing.freeze_support()
+    core.fix_console_encoding()
     if sys.platform == "win32":
         try:
             import ctypes
