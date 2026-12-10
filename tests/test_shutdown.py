@@ -27,8 +27,8 @@ for delay, expect in ((5, "작업이 곧 끝남 → 기다렸다가 정상 종�
     shutil.copytree(root / "vface", tmp / "vface", ignore=shutil.ignore_patterns("__pycache__"))
     sys.path.insert(0, str(root)); import vts_core
     c = json.loads(json.dumps(vts_core.DEFAULT_CONFIG)); c["setup_done"] = True; c["hotkeys"]["enabled"] = False
-    (tmp / "config.json").write_text(json.dumps(c))
-    (tmp / "run.py").write_text(RUNNER.format(root=str(tmp), delay=delay))
+    (tmp / "config.json").write_text(json.dumps(c), encoding="utf-8")
+    (tmp / "run.py").write_text(RUNNER.format(root=str(tmp), delay=delay), encoding="utf-8")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", VTSAUTO_SMOKE_SCREENSHOT=str(tmp / "s.png"))
     t0 = time.monotonic()
     r = subprocess.run([sys.executable, "run.py"], cwd=tmp, env=env, capture_output=True, timeout=90)

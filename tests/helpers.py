@@ -9,7 +9,7 @@ def setup_app(tmp, cfg):
     core.CONFIG_PATH = tmp / "config.json"; core.DATA_ROOT = tmp / "data"
     core.TOKEN_PATH = core.DATA_ROOT / "vts_token.txt"; core.FACE_MODEL_PATH = core.DATA_ROOT / "face_landmarker.task"
     core.DATA_ROOT.mkdir(parents=True)
-    core.CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=1))
+    core.CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     return tmp
 
 N = core.BLENDSHAPE_NAMES; IX = {n: i for i, n in enumerate(N)}

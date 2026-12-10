@@ -13,8 +13,8 @@ _QMB.question = staticmethod(lambda *a, **k: _QMB.No)
 # 앞 테스트에서 만든 웹캠 앱(학습 완료)을 그대로 사용
 core.CONFIG_PATH = Path("/tmp/app_webcam/config.json"); core.DATA_ROOT = Path("/tmp/app_webcam/data")
 core.TOKEN_PATH = core.DATA_ROOT / "vts_token.txt"
-cfg = json.loads(core.CONFIG_PATH.read_text()); cfg["manual"]["hold_sec"] = 6; cfg["hotkeys"] = core.DEFAULT_CONFIG["hotkeys"] | {"enabled": False}; cfg["setup_done"] = True
-core.CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=1))
+cfg = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8")); cfg["manual"]["hold_sec"] = 6; cfg["hotkeys"] = core.DEFAULT_CONFIG["hotkeys"] | {"enabled": False}; cfg["setup_done"] = True
+core.CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
 # 방송 녹화 하나 만들어 두기 (방송 후보 탭 목록용)
 core.load_config()
 SCHED = [("n", 2), ("smile", 4), ("n", 2), ("smile", 8), ("n", 30)]
@@ -74,7 +74,7 @@ w.txt_hk["mark"].setFocus(); QTest.keyClick(w.txt_hk["mark"], Qt.Key_M); wait_un
 print("일시정지 단축키:", ed.combo, "| 표시(글자만 눌렀을 때):", w.txt_hk["mark"].text()[:30])
 w.btn_adv.setChecked(True); wait_until(0.3); shot("settings_adv")
 w.save_settings(); wait_until(0.3)
-c2 = json.loads(core.CONFIG_PATH.read_text())
+c2 = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))
 print("저장됨:", c2["detection"]["on_threshold"], c2["detection"]["hold_frames"], c2["hotkeys"]["pause"])
 print("세션 목록:", [w.lst_sessions.item(i).text() for i in range(w.lst_sessions.count())])
 w.close()

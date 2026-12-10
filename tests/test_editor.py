@@ -10,8 +10,8 @@ from PySide6.QtWidgets import QMessageBox as _QMB
 _QMB.information = staticmethod(lambda *a, **k: None)
 
 core.CONFIG_PATH = Path("/tmp/app_wizard/config.json"); core.DATA_ROOT = Path("/tmp/app_wizard/data"); core.TOKEN_PATH = core.DATA_ROOT / "vts_token.txt"
-c = json.loads(core.CONFIG_PATH.read_text()); c["setup_done"] = True; c["hotkeys"]["enabled"] = False
-core.CONFIG_PATH.write_text(json.dumps(c, ensure_ascii=False))
+c = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8")); c["setup_done"] = True; c["hotkeys"]["enabled"] = False
+core.CONFIG_PATH.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
 vts = MockVTS(port=8001)
 vts.expr = {f: False for f in ["XD.exp3.json", "Pout.exp3.json", "TailWag.exp3.json", "Tilt.exp3.json", "Surprise.exp3.json"]}
 vts.hotkeys = [{"name": "Sparkle", "hotkeyID": "hkS", "type": "TriggerAnimation"}]
@@ -48,7 +48,7 @@ w.grab().save("/tmp/ed_2_edited.png")
 print("저장 전 변경 표시:", ed.dirty)
 ok = ed.save(); pump(0.5)
 print("저장:", ok, "| 상태:", ed.status.text().replace("<b>", "").replace("</b>", "").replace("<br>", " / "))
-cfg = json.loads(core.CONFIG_PATH.read_text())
+cfg = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))
 for l in cfg["labels"]:
     print("  ", l["key"], l["name"], l.get("group"), l.get("action"), "말하면서" if l.get("allow_talking") else "")
 for m in cfg["motions"]:
