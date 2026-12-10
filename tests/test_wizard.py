@@ -65,6 +65,6 @@ wz.next(); tp = wz.pages[5]
 while not tp.ok: pump(0.2)
 pump(0.3); shot("6_train"); wz.next(); pump(0.3); shot("7_done")
 wz.finish("test")
-c = json.loads(core.CONFIG_PATH.read_text())
+c = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))
 print("저장된 레이블:", [(l["key"], l["name"], (l.get("action") or {}).get("file"), l.get("allow_talking", False)) for l in c["labels"]])
 print("setup_done:", c["setup_done"], "| 입력:", c["input"]["source"], "| 모델:", core.MODEL_PATH.exists())
