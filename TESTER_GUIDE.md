@@ -20,7 +20,7 @@
 4. **[테스트 해보기]**로 막대가 잘 움직이는지 본 뒤, [실행] 탭에서 **VTS 제어 없이 테스트**를 끄고 [▶ 시작]
 
 ### VBridger를 쓴다면
-아이폰을 VBridger에 연결해서 쓰고 있다면, 마법사를 시작하기 전에 VBridger에서 **Connect → (VTS에서 Allow) → Start Sending**까지 눌러 두세요. 마법사가 VBridger를 알아보고 입력 방식을 **VBridger**로 골라 줘요.
+트래킹(아이폰·안드로이드·웹캠)을 VBridger로 보내고 있다면, 마법사를 시작하기 전에 VBridger에서 **Connect → (VTS에서 Allow) → Start Sending**까지 눌러 두세요. 마법사가 VBridger를 알아보고 입력 방식을 **VBridger**로 골라 줘요.
 - VBridger 설정 파일을 바꾸면 다시 녹화·학습해야 해요.
 - VBridger를 쓰는 분은 처음 한 번 실행한 뒤 **[문제 보고용 정보 복사]** 내용을 보내 주시면 큰 도움이 돼요. VBridger 값이 제대로 들어오는지 확인할 수 있어요.
 

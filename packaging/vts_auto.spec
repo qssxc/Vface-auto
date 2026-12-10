@@ -17,6 +17,7 @@ hidden = (collect_submodules("mediapipe.tasks.python")
           + collect_submodules("sklearn.preprocessing")
           + ["sklearn.utils._typedefs", "sklearn.utils._heap", "sklearn.utils._sorting", "sklearn.utils._vector_sentinel",
              "websocket", "joblib"]
+          + collect_submodules("vface")      # 코어 패키지 (함수 안에서 늦게 불러오는 모듈 포함)
           + (["pynput.keyboard._win32", "pynput.mouse._win32"] if WIN else
              ["pynput.keyboard._darwin", "pynput.mouse._darwin"] if sys.platform == "darwin" else
              ["pynput.keyboard._xorg", "pynput.mouse._xorg"]))

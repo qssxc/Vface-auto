@@ -37,6 +37,8 @@ cfg["input"] = {"source": "vbridger", "vts_fps": 50}
 cfg["motions"][2]["driven_by"] = "in:CheekPuffC"
 cfg["manual"] = {"enabled": False}
 cfg["hotkeys"] = {"enabled": False}
+# 합성 데이터라 확률이 0.7~0.8에 걸쳐서 기준 0.75면 가끔 안 켜져요. 여기서는 흐름만 확인하므로 기준을 낮춰요.
+cfg["detection"]["on_threshold"] = 0.65
 setup_app("/tmp/app_vbridger", cfg)
 cfg = core.load_config()
 assert core.SOURCE == "vbridger" and core.SRC_DIR.name == "vbridger"

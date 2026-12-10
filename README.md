@@ -1,4 +1,4 @@
-# VTS Auto Expression  0.9.5-beta
+# VTS Auto Expression  0.9.6-beta
 
 **내 표정을 학습해서** 버튼 대신 표정만으로 VTube Studio 표정·핫키를 켜고 끄고, **꼬리·귀 같은 파라미터를 감정 세기에 따라 연속으로 움직이는** 도구입니다.
 방송을 녹화해 두면 비슷한 표정을 찾아서 학습 데이터를 늘리고, 내가 자주 짓는 새 표정 패턴도 찾아 줘요.
@@ -50,7 +50,7 @@ python vts_auto_expr.py --help  # 명령줄
 처음 실행하면 **처음 설정 마법사**가 자동으로 열려요. 화면 안내만 따라가면 10분 정도면 끝나요. 나중에는 위쪽 **[처음 설정 마법사]** 버튼으로 다시 열 수 있어요.
 
 1. **VTube Studio 연결**: VTS 설정에서 ‘Start API (allow plugins)’를 켜고 [연결하기] → VTS에 뜬 창에서 Allow. 모델, 표정 개수, 얼굴 인식 여부를 바로 보여줘요.
-2. **입력 방식**: VTube Studio 트래킹(추천) / VBridger (아이폰)
+2. **입력 방식**: VTube Studio 트래킹(추천) / VBridger
 3. **표정 고르기**: VTS에 만들어 둔 표정 목록에서 자동으로 켤 표정을 체크하고, 알아보기 쉬운 이름을 붙여요. 이름은 한글도 돼요. 웃음처럼 말하면서도 짓는 표정은 "말하면서도 켜기"를 체크해요.
 4. **표정 녹화**: 평소 얼굴, 말하는 얼굴(화면의 문장을 읽기), 고른 표정을 차례로 녹화해요. 3초 카운트다운 뒤 진행 막대가 다 차면 자동으로 멈추고, 다음 표정으로 넘어가요. [다시 녹화]와 [건너뛰기]도 있어요.
 5. **자동 학습**: 표정마다 "잘 구분돼요" 또는 "이 표정을 놓칠 때가 있어요" 같은 쉬운 말로 결과를 알려줘요. 약한 표정은 [더 녹화하기]로 바로 보충할 수 있어요.
@@ -99,9 +99,9 @@ python vts_auto_expr.py --help  # 명령줄
 - 자동으로 켜고 싶은 표정(.exp3.json)·핫키를 VTS 모델에 만들어 둬요. **[설정] → VTS 핫키·표정·입력값 목록 보기**로 이름을 확인할 수 있어요.
 
 ### 1. 입력 소스 고르기 ([설정] 탭)
-| | VTube Studio 트래킹 | VBridger (아이폰) | 웹캠 (MediaPipe) |
+| | VTube Studio 트래킹 | VBridger | 웹캠 (MediaPipe) |
 |---|---|---|---|
-| 언제 | VTS가 직접 트래킹할 때 (웹캠·아이폰·안드로이드) | 아이폰을 **VBridger**에 연결해서 쓸 때 | VTS와 다른 카메라를 쓸 때 |
+| 언제 | VTS가 직접 트래킹할 때 (웹캠·아이폰·안드로이드) | 트래킹(아이폰·안드로이드·웹캠)을 **VBridger**로 보낼 때 | VTS와 다른 카메라를 쓸 때 |
 | 카메라 | 따로 안 열어요 | 따로 안 열어요 | 직접 열어요. **VTS가 같은 웹캠을 쓰면 못 열 수 있어요** |
 | 입력값 | VTS 기본 파라미터 (약 18개) | VBridger 출력 전부 (VTS의 '커스텀 입력') | 얼굴 블렌드셰이프 51개 |
 | 고개 각도 | 학습에 쓸 수 있음 | VBridger 출력에 있으면 쓸 수 있음 | 안 됨 |
@@ -188,12 +188,12 @@ GUI의 [설정] 탭에서 대부분 바꿀 수 있어요. 레이블·액션·mot
 
 **VTS 쪽 연결 (처음 한 번)**: 실행하면 VTS에 `AutoTailWag` 같은 파라미터가 생겨요. VTS 모델 설정에서 새 파라미터 매핑을 추가해 **입력 = AutoTailWag, 출력 = 모델의 꼬리 파라미터**로 연결하세요. VTS는 1초 넘게 값이 안 오면 원래대로 돌려서, 도구를 끄면 꼬리도 기본 상태로 돌아가요.
 #### VBridger로 쓰기
-1. VBridger에서 아이폰 앱(ifacialmocap 등)에 연결하고, VTS에 **Connect** → VTS에서 **Allow** → **Start Sending**
+1. VBridger에서 트래킹(아이폰 앱·MeowFace·MediaPipe 웹캠 등)을 연결하고, VTS에 **Connect** → VTS에서 **Allow** → **Start Sending**
 2. 이 도구의 마법사에서 [연결하기]를 누르면 VBridger를 알아보고 입력 방식을 **VBridger**로 골라 둬요 ([설정]에서도 바꿀 수 있어요)
 3. 평소처럼 녹화 → 학습 → 실행
 
 - VBridger 출력은 출력마다 범위(Min~Max)가 달라서 0~1로 맞춰서 학습해요.
-- 아이폰이 VBridger에 연결되면 VTS 자체 트래킹은 보통 꺼져 있어요. 그래서 '얼굴 있음'은 **값이 움직이는지**로 판단해요. 값이 1초 넘게 그대로면 '얼굴 없음'으로 보고 로그에 경고를 남겨요.
+- 트래킹이 VBridger로 들어가면 VTS 자체 트래킹은 보통 꺼져 있어요. 그래서 '얼굴 있음'은 **값이 움직이는지**로 판단해요. 값이 1초 넘게 그대로면 '얼굴 없음'으로 보고 로그에 경고를 남겨요.
 - 이 도구가 만든 꼬리·귀 파라미터와 다른 플러그인 값은 빼요. 'VBridger'라는 이름의 플러그인 값이 없으면 다른 플러그인 값을 쓰고 경고를 띄워요.
 - **VBridger 설정 파일(.vbridger)을 바꾸면** 출력 이름이 달라져요. 학습할 때 이름의 절반 이상이 없으면 실행을 멈추고 다시 녹화·학습하라고 안내해요.
 - 문제가 생기면 [문제 보고용 정보 복사]에 VBridger 출력 목록과 실제 값이 함께 들어가요.
@@ -239,7 +239,29 @@ wizard.py               # 처음 설정 마법사
 editor.py               # 표정·움직임 탭
 gui_common.py           # GUI 공통 (작업 스레드, 미리보기)
 vts_auto_expr.py        # 명령줄 (exe: vts_auto_cli.exe)
-vts_core.py             # 공통 코어: 입력 소스, 학습, 감지, 모션, VTS API, 수동 조작 감지, 단축키, 후보 찾기
+vts_core.py             # 코어 입구: vface의 기능을 한데 모아 CLI·GUI·테스트에 내줘요
+vface/                  # 코어 (기능별 모듈)
+  paths.py              #   버전, 경로, 입력 소스별 데이터 폴더
+  logs.py               #   로그, 파일 로그, 콘솔 인코딩, AppError
+  config.py             #   config.json 기본값·읽기·저장
+  features.py           #   입력값 이름, 0.5초 시간 창 특징
+  vts_api.py            #   VTube Studio API 클라이언트
+  vts_check.py          #   VTS 상태 확인 (마법사·목록 보기)
+  inputs/               #   입력 소스
+    webcam.py           #     웹캠 (MediaPipe)
+    vts.py              #     VTS 트래킹
+    vbridger.py         #     VBridger
+    glyph.py            #     트래킹 값으로 그리는 얼굴 그림
+  samples.py            #   학습 데이터 파일
+  training.py           #   학습·모델
+  triggers.py           #   표정 on/off 판단
+  motions.py            #   꼬리·귀 파라미터 제어, 웹캠 전용 값 변환
+  actions.py            #   VTS 명령 실행, 수동 조작 감지
+  hotkeys.py            #   전역 단축키
+  streams.py            #   방송 녹화 저장
+  sessions.py           #   녹화·방송 녹화·실행 세션
+  mining.py             #   방송 녹화에서 표정 후보 찾기
+  diagnostics.py        #   문제 보고용 정보
 review_template.html    # 검토 페이지 템플릿
 config.json
 packaging/              # vts_auto.spec (PyInstaller), build_windows.bat
@@ -253,6 +275,7 @@ data/
 ## 버전 기록
 테스터 배포부터는 `0.9.x-beta` 번호를 써요. 아래 v1~v5는 개발 중 내부 번호예요.
 
+- **0.9.6-beta**: 코어를 기능별 모듈(vface 패키지)로 나눔 (동작 변화 없음, vts_core.py는 입구만), VBridger 표시에서 "(아이폰)" 뺌(웹캠·안드로이드도 됨), VBridger 입력에서 웹캠 전용 눈 값(눈 크게 뜨기 등)을 바꿀 때 범위를 VBridger 기본 출력(0~1 정규화)에 맞춤
 - **0.9.5-beta**: 웹캠 직접 입력을 선택지에서 숨김(VTS 트래킹·VBridger만), 웹캠 전용 값(bs:/in:웹캠 이름)을 쓰는 움직임을 VTS·VBridger 값으로 자동 변환(실행할 때 + 표정·움직임 탭에서 저장), 움직임 입력을 바꾸면 이전 입력에 맞춘 범위 초기화
 - **0.9.4-beta**: 새로 설치하면 VTS 연결이 거부되던 문제 수정 (기본 개발자 이름 "me"가 VTS 규칙인 3~32자보다 짧았음 → "Vface-auto", 이전 버전이 저장한 config도 자동으로 고침), 플러그인 이름 오류를 쉬운 안내로
 - **0.9.3-beta**: **VBridger 입력** 추가 (VTS 커스텀 입력으로 들어온 VBridger 출력 읽기, 출력 범위 0~1 정규화, VTS 얼굴 인식 대신 값 움직임으로 얼굴 판단, 자기 꼬리·귀 파라미터와 다른 플러그인 값 제외, 출력 이름이 바뀌면 다시 학습 안내, 마법사가 VBridger 자동 감지, 문제 보고 정보에 VBridger 값 포함)

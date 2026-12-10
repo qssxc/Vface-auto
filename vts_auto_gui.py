@@ -22,7 +22,7 @@ from vts_core import AppError
 from gui_common import (LogBus, Preview, SessionWorker, StatusWatcher, TaskWorker, friendly_error, hline, note,
                         pretty_combo, to_pixmap)
 
-SOURCE_LABELS = {"vts": "VTube Studio 트래킹", "vbridger": "VBridger (아이폰)", "webcam": "웹캠 (MediaPipe)"}
+SOURCE_LABELS = {"vts": "VTube Studio 트래킹", "vbridger": "VBridger", "webcam": "웹캠 (MediaPipe)"}
 ACTION_LABELS = {"pause": "일시정지", "mark": "표시", "release_all": "모두 끄기", "toggle_triggers": "표정 on/off 전환"}
 C_ACTIVE, C_BAR, C_DRIVER, C_BLOCK, C_PARAM = "#f0b429", "#5b8def", "#9b7fe6", "#9aa0a6", "#3fb47c"
 
@@ -134,6 +134,8 @@ class MainWindow(QMainWindow):
         mono = QFont("Consolas" if sys.platform == "win32" else "monospace"); mono.setStyleHint(QFont.Monospace)
         self.logbox.setFont(mono)
         split.addWidget(self.logbox); split.setSizes([700, 110])
+        for s in self.__dict__.pop("_early_log", []):
+            self.logbox.appendPlainText(s)
 
         from editor import ExpressionEditor
         self.editor = ExpressionEditor()
@@ -432,7 +434,11 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- 공통
     def _append_log(self, s):
-        self.logbox.appendPlainText(s)
+        box = getattr(self, "logbox", None)
+        if box is None:  # 로그 창이 생기기 전에 온 로그는 모아 뒀다가 창이 생기면 보여 줘요
+            self.__dict__.setdefault("_early_log", []).append(s)
+            return
+        box.appendPlainText(s)
 
     def error(self, msg, title="오류"):
         if title == "알림":
@@ -966,6 +972,8 @@ def main():
         QTimer.singleShot(3000, finish)
     rc = app.exec()
     w.shutdown()
+    # 이제부터 로그는 파일·콘솔로만 보내요. 종료 중에 Qt가 남기는 경고가 사라지는 로그 창에 쓰면 프로그램이 죽어요.
+    core.set_log_handler(None)
     from gui_common import running_threads
     left = running_threads()
     core.log(f"[종료] 정상 종료 (코드 {rc})" + (f", 끝나지 않은 작업 {len(left)}개는 기다리지 않고 종료" if left else ""))
@@ -974,8 +982,21 @@ def main():
         # 강제 종료돼요. 로그를 저장한 뒤 정리 단계를 건너뛰고 바로 끝내요.
         try:
             sys.stdout and sys.stdout.flush()
+            sys.stderr and sys.stderr.flush()
         except Exception:
             pass
+        if sys.platform == "win32":
+            # 윈도우의 os._exit는 DLL 정리를 하다가 아직 도는 작업 때문에 Qt가 죽어요(access violation).
+            # 정리 단계 없이 바로 끝내요.
+            try:
+                import ctypes
+                from ctypes import wintypes
+                k32 = ctypes.WinDLL("kernel32")
+                k32.GetCurrentProcess.restype = wintypes.HANDLE
+                k32.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+                k32.TerminateProcess(k32.GetCurrentProcess(), rc)
+            except Exception:
+                pass
         os._exit(rc)
     return rc
 

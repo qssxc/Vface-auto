@@ -194,7 +194,7 @@ class InputPage(Page):
         v.addWidget(para("잘 모르겠으면 <b>추천</b>을 그대로 두세요.", "#666"))
         self.grp = QButtonGroup(self)
         self.r_vts = QRadioButton("VTube Studio 트래킹 사용  (추천)")
-        self.r_vb = QRadioButton("VBridger 사용  (아이폰 + VBridger)")
+        self.r_vb = QRadioButton("VBridger 사용")
         self.r_cam = QRadioButton("웹캠을 직접 사용  (고급)")
         for r in (self.r_vts, self.r_vb, self.r_cam):
             f = r.font(); f.setPointSize(12); f.setBold(True); r.setFont(f)
@@ -203,7 +203,7 @@ class InputPage(Page):
             "VTS가 이미 쓰고 있는 트래킹(웹캠·아이폰·안드로이드)을 그대로 받아요. 카메라를 따로 열지 않아서 "
             "<b>VTS와 부딪히지 않고</b>, 고개 기울이기 같은 동작도 배울 수 있어요.")))
         v.addWidget(card(self._opt(self.r_vb,
-            "아이폰을 <b>VBridger</b>에 연결해서 쓰고 있다면 고르세요. VBridger가 VTS로 보내는 값을 그대로 받아요. "
+            "아이폰·안드로이드·웹캠 트래킹을 <b>VBridger</b>로 보내고 있다면 고르세요. VBridger가 VTS로 보내는 값을 그대로 받아요. "
             "VBridger에서 <b>Connect</b>와 <b>Start Sending</b>을 먼저 눌러 두세요. "
             "VBridger 설정 파일을 바꾸면 다시 녹화·학습해야 해요."), "#fbfbfb"))
         self.cam_card = card(self._opt(self.r_cam,

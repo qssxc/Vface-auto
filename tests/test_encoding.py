@@ -4,7 +4,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 tmp = Path(tempfile.mkdtemp())
 for f in ("vts_core.py", "vts_auto_expr.py", "review_template.html"):
-    shutil.copy(root / f, tmp / f)            # config.json 없이 = 처음 받은 사람
+    shutil.copy(root / f, tmp / f)
+shutil.copytree(root / "vface", tmp / "vface", ignore=shutil.ignore_patterns("__pycache__"))  # config.json 없이 = 처음 받은 사람
 env = dict(os.environ, PYTHONIOENCODING="cp1252")
 r = subprocess.run([sys.executable, "vts_auto_expr.py", "train"], cwd=tmp, env=env, capture_output=True)
 out = r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")

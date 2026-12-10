@@ -24,6 +24,9 @@ assert m[0]["driven_by"] == "in:CheekPuff" and m[1]["driven_by"] == "in:CheekPuf
 m, _ = core.adapt_motions([perk, puff], "vbridger", ["EyeWideLeft", "EyeWideRight", "CheekPuff", "JawOpen"])
 assert m[0]["driven_by"] == ["in:EyeWideLeft", "in:EyeWideRight"] and m[0]["input"] == [0.2, 0.7]
 assert m[1]["driven_by"] == "in:CheekPuff"
+# VBridger에 같은 이름이 없으면 VBridger 기본 출력(EyeOpen 0~1.5 → 0~1 정규화)에 맞춘 범위
+m, _ = core.adapt_motions([perk], "vbridger", ["EyeOpenLeft", "EyeOpenRight", "MouthSmile"])
+assert m[0]["driven_by"] == ["in:EyeOpenLeft", "in:EyeOpenRight"] and m[0]["input"] == [0.733, 0.9], m[0]
 # 섞인 경우: 눈 뜨기와 웃음은 변환식이 달라서 첫 번째 것만
 m, notes = core.adapt_motions([dict(perk, driven_by=["bs:eyeWideLeft", "bs:mouthSmileLeft"])], "vts")
 assert m[0]["driven_by"] == "in:EyeOpenLeft" and "대응 없음" in notes[0]

@@ -4,5 +4,7 @@ data/
 build/
 dist/
 .venv-build/
+.venv-test/
 __pycache__/
 *.pyc
+CLAUDE.md
