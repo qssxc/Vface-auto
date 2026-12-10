@@ -11,6 +11,12 @@ WIN = sys.platform == "win32"
 datas = [(os.path.join(ROOT, "review_template.html"), ".")]
 datas += collect_data_files("mediapipe", includes=["**/*.binarypb", "**/*.tflite", "**/*.txt", "**/*.pbtxt"])
 binaries = collect_dynamic_libs("mediapipe")
+# scikit-learn의 윈도우 DLL(vcomp140.dll 등)은 점(.)으로 시작하는 폴더에 있어서 자동 수집에서 빠질 수 있어요. 직접 넣어요.
+import sklearn as _skl
+for _sub in ("sklearn/.libs", "scikit_learn.libs"):
+    _d = os.path.join(os.path.dirname(os.path.dirname(_skl.__file__)), _sub)
+    if os.path.isdir(_d):
+        binaries += [(os.path.join(_d, _f), _sub) for _f in os.listdir(_d) if _f.lower().endswith(".dll")]
 hidden = (collect_submodules("mediapipe.tasks.python")
           + collect_submodules("sklearn.ensemble") + collect_submodules("sklearn.cluster")
           + collect_submodules("sklearn.neighbors") + collect_submodules("sklearn.metrics")

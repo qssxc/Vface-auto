@@ -9,8 +9,8 @@ import vts_auto_gui as G
 from gui_common import friendly_error
 
 core.CONFIG_PATH = Path("/tmp/app_wizard/config.json"); core.DATA_ROOT = Path("/tmp/app_wizard/data"); core.TOKEN_PATH = core.DATA_ROOT / "vts_token.txt"
-c = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8")); c["setup_done"] = True; c["hotkeys"]["enabled"] = False; c["vts"]["port"] = 8001
-core.CONFIG_PATH.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+c = json.loads(core.CONFIG_PATH.read_text()); c["setup_done"] = True; c["hotkeys"]["enabled"] = False; c["vts"]["port"] = 8001
+core.CONFIG_PATH.write_text(json.dumps(c, ensure_ascii=False))
 logdir = core.enable_file_log()
 vts = MockVTS(port=8001)
 app = QApplication(sys.argv)

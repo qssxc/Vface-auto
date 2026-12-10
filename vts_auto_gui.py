@@ -8,6 +8,9 @@ import traceback
 import webbrowser
 from pathlib import Path
 
+from vface import winlibs
+winlibs.preload()          # Qt보다 먼저: 학습 라이브러리 DLL (윈도우 exe에서만)
+
 from PySide6.QtCore import QObject, QThread, Qt, QTimer, Signal, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
@@ -134,8 +137,6 @@ class MainWindow(QMainWindow):
         mono = QFont("Consolas" if sys.platform == "win32" else "monospace"); mono.setStyleHint(QFont.Monospace)
         self.logbox.setFont(mono)
         split.addWidget(self.logbox); split.setSizes([700, 110])
-        for s in self.__dict__.pop("_early_log", []):
-            self.logbox.appendPlainText(s)
 
         from editor import ExpressionEditor
         self.editor = ExpressionEditor()
@@ -434,11 +435,7 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- 공통
     def _append_log(self, s):
-        box = getattr(self, "logbox", None)
-        if box is None:  # 로그 창이 생기기 전에 온 로그는 모아 뒀다가 창이 생기면 보여 줘요
-            self.__dict__.setdefault("_early_log", []).append(s)
-            return
-        box.appendPlainText(s)
+        self.logbox.appendPlainText(s)
 
     def error(self, msg, title="오류"):
         if title == "알림":
@@ -972,8 +969,6 @@ def main():
         QTimer.singleShot(3000, finish)
     rc = app.exec()
     w.shutdown()
-    # 이제부터 로그는 파일·콘솔로만 보내요. 종료 중에 Qt가 남기는 경고가 사라지는 로그 창에 쓰면 프로그램이 죽어요.
-    core.set_log_handler(None)
     from gui_common import running_threads
     left = running_threads()
     core.log(f"[종료] 정상 종료 (코드 {rc})" + (f", 끝나지 않은 작업 {len(left)}개는 기다리지 않고 종료" if left else ""))
@@ -982,21 +977,8 @@ def main():
         # 강제 종료돼요. 로그를 저장한 뒤 정리 단계를 건너뛰고 바로 끝내요.
         try:
             sys.stdout and sys.stdout.flush()
-            sys.stderr and sys.stderr.flush()
         except Exception:
             pass
-        if sys.platform == "win32":
-            # 윈도우의 os._exit는 DLL 정리를 하다가 아직 도는 작업 때문에 Qt가 죽어요(access violation).
-            # 정리 단계 없이 바로 끝내요.
-            try:
-                import ctypes
-                from ctypes import wintypes
-                k32 = ctypes.WinDLL("kernel32")
-                k32.GetCurrentProcess.restype = wintypes.HANDLE
-                k32.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
-                k32.TerminateProcess(k32.GetCurrentProcess(), rc)
-            except Exception:
-                pass
         os._exit(rc)
     return rc
 

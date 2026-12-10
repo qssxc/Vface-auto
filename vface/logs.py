@@ -89,25 +89,12 @@ def enable_file_log(keep=10):
     except Exception:
         pass
     prev = sys.excepthook
-    busy = threading.local()
 
     def hook(t, v, tb):
-        # 로그를 남기다가 또 오류가 나면(예: GUI 로그 창 오류) 다시 log()를 부르지 않아요.
-        # 안 그러면 오류 → 로그 → 오류가 끝없이 돌아서 프로그램이 통째로 죽어요(스택 오버플로).
-        if getattr(busy, "on", False):
-            try:
-                _log_file.write("[예상치 못한 오류 · 로그 중 다시 발생]\n" + "".join(traceback.format_exception(t, v, tb)))
-                _log_file.flush()
-            except Exception:
-                pass
-            return
-        busy.on = True
         try:
             log("[예상치 못한 오류]\n" + "".join(traceback.format_exception(t, v, tb)))
         except Exception:
             pass
-        finally:
-            busy.on = False
         try:
             prev(t, v, tb)
         except Exception:

@@ -27,4 +27,9 @@ core.TOKEN_PATH.unlink(missing_ok=True); c.authenticate(); c.close()
 from gui_common import friendly_error
 head, todo, _ = friendly_error("You didn't provide a developer name or the developer name you provided is invalid. Check the documentation.")
 print(head); assert "플러그인 이름" in head
+# 학습 라이브러리 DLL 오류 → 런타임 설치 안내
+head, todo, _ = friendly_error("Failed to load dynlib/dll 'C:\\x\\_internal\\sklearn\\.libs\\vcomp140.dll'. Most likely ...")
+print(head); assert "윈도우 구성 요소" in head and "vc_redist" in todo
+from vface import winlibs
+assert winlibs.preload() == [], "리눅스·개발 환경에서는 아무것도 안 해요"
 print("PLUGIN IDS OK")

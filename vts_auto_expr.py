@@ -12,6 +12,7 @@ VTS Auto Expression v5 — 명령줄(CLI) 버전.  GUI는 vts_auto_gui.py (또�
 입력 소스는 config.json의 "input": {"source": "webcam" | "vts" | "vbridger"} 로 고르거나 --source 로 덮어써요.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -170,6 +171,14 @@ def cmd_selftest(cfg, args):
         except Exception as e:
             ok = False
             log(f"  FAIL {m}: {e}")
+    from vface import winlibs
+    for name, st in winlibs.preload():
+        if st != "OK":
+            log(f"  주의 DLL {name}: {st}")
+    if core.FROZEN and os.name == "nt":
+        libs = list(core.RES_DIR.glob("sklearn/.libs/*.dll")) + list(core.RES_DIR.glob("scikit_learn.libs/*.dll"))
+        log("  " + ("OK  " if libs else "FAIL") + " 학습 라이브러리 DLL: " + (", ".join(p.name for p in libs) or "없음"))
+        ok = ok and bool(libs)
     try:
         import numpy as np
         X = np.random.rand(200, 10); y = np.array(["a", "b"] * 100)

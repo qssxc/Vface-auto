@@ -1,0 +1,65 @@
+# CLAUDE.md — Vface-auto (VTS Auto Expression)
+
+Claude Code가 이 저장소에서 작업할 때 읽는 안내예요. claude.ai 대화에서 만든 내용을 이어받기 위한 정리입니다.
+
+## 무엇인가
+VTube Studio(VTS)용 도구. 사용자의 얼굴 입력을 학습해서 VTS 표정/핫키 on/off와 꼬리·귀 같은 파라미터를
+버튼 대신 자동으로 움직여요. 개발자는 방송인이 아니라서 테스터(버튼 대신 자동화가 필요한 VTuber)에게
+`0.9.x-beta`로 배포하고 피드백을 받는 중이에요. 저장소 이름: Vface-auto. 현재 버전: **0.9.6-beta**.
+
+## 사용자와 말하는 방식
+- 사용자는 한국어로 대화해요. 답변, UI 문구, 로그, 주석, 문서는 모두 **쉬운 한국어 해요체**로.
+- UI 문구는 VTuber가 이해할 말로 (기술 용어 대신 "무엇을 하면 되는지").
+- 커밋/태그/릴리즈는 사용자가 요청할 때만.
+
+## 구조
+```
+vts_auto_gui.py   GUI (PySide6, exe: VTSAutoExpression.exe)
+wizard.py         처음 설정 마법사 (연결 → 입력 방식 → 표정 고르기 → 녹화 → 학습)
+editor.py         표정·움직임 탭
+gui_common.py     작업 스레드, 스레드 등록부(종료 시 정리), 쉬운 오류 문구(FRIENDLY), 단축키 입력칸
+vts_auto_expr.py  CLI (exe: vts_auto_cli.exe): record/train/run/stream-record/mine/list/selftest/gui
+vts_core.py       코어 입구(80줄). vface의 모든 것을 다시 내보냄. 바뀌는 값(SOURCE, *_PATH, SOURCE_FACTORY)은
+                  _Core 모듈 클래스가 vface.paths / vface.inputs로 읽기·쓰기를 넘겨요
+vface/            코어 (기능별): paths, logs, config, features, vts_api, vts_check, inputs/{webcam,vts,vbridger,glyph},
+                  samples, training, triggers, motions, actions, hotkeys, streams, sessions, mining, diagnostics
+review_template.html  방송 후보 검토 페이지
+packaging/        vts_auto.spec (PyInstaller onedir, GUI+CLI), build_windows.bat
+.github/workflows/build-windows.yml  태그 v* 또는 수동 실행 → selftest → GUI 스모크(스크린샷) → 아티팩트
+tests/            가짜 입력 + 가짜 VTS 서버(mock_vts.py)로 돌리는 테스트 (tests/README.md에 순서)
+```
+**규칙:** vface 안에서는 바뀌는 값을 `from .paths import SOURCE`처럼 복사해 오지 말고 `paths.SOURCE`로 읽어요.
+
+## 핵심 설계
+- 입력: `vts`(VTS 기본 입력 약 18개, 기본값) / `vbridger`(VTS 커스텀 입력으로 들어온 VBridger 출력) /
+  `webcam`(MediaPipe 블렌드셰이프 51개, UI에서 숨김 — config에서 source가 webcam일 때만 보임).
+  입력별 데이터 폴더 `data/vts|vbridger|webcam/`.
+- 특징: 0.5초(15프레임) 창의 평균+표준편차. 표정별 독립 확률(다중 출력 RandomForest). 말하면서 표정 짓기는
+  말하기 샘플의 입 관련 값으로 합성(speech_indices; VBridger는 이름 키워드로).
+- TriggerEngine: 그룹별 하나, 히스테리시스(on 0.75/off 0.45), hold, min_active, 수동 조작 시 그룹 양보(ManualGuard).
+- MotionEngine: wag/level, 드라이버 = 레이블 또는 `in:입력값`. 웹캠 전용 값(`bs:`/웹캠 이름)은 `adapt_motions`가
+  VTS/VBridger 값으로 변환(BS_TO_VTS, VBridger는 BS_TO_VBRIDGER 범위).
+- VBridger: addedBy에 "vbridger"가 든 커스텀 입력 우선(없으면 다른 플러그인 + 경고), 자기 파라미터 제외,
+  Min~Max로 0~1 정규화, VTS 얼굴 인식 대신 값 움직임으로 얼굴 판단(1초), 학습 때 이름 절반 이상 없으면 AppError.
+  문제 보고 정보에 INPUT_SNAPSHOT(출력 목록·원래 값·범위) 포함.
+- VTS 플러그인 이름·개발자 이름은 3~32자(plugin_ids가 보정). 기본 개발자 이름 "Vface-auto".
+- 방송 후보 찾기(mining): 에피소드(w/2 지연 보정) → 후보 + 새 패턴(HDBSCAN) → HTML 검토 → review.json → apply.
+
+## 테스트
+```
+QT_QPA_PLATFORM=offscreen python tests/<이름>.py     # 순서와 목록은 tests/README.md
+xvfb-run -a python tests/test_hotkeys.py              # 리눅스
+```
+기능을 바꾸면 관련 테스트를 추가하고 전체를 돌려요. 가짜 VTS는 실제 VTS 규칙(인증 이름 3~32자 등)을 흉내 내야 해요.
+윈도우 전용 문제(cp1252 콘솔, 종료 시 QThread)는 test_encoding, test_shutdown이 잡아요.
+
+## 아직 확인 못 한 것 (실제 VBridger로 확인 필요)
+- VBridger가 VTS에 등록하는 플러그인 이름(addedBy)이 "VBridger"인지
+- VBridger 출력이 VTS 커스텀 입력의 현재 값에 그대로 나오는지, 출력 이름·범위
+- 웹캠 전용 값 → VTS/VBridger 변환 범위(특히 눈 크게 뜨기 → EyeOpen)가 실제로 맞는지
+사용자가 VBridger를 설치해서 **도움말 → 문제 보고용 정보 복사** 내용을 주면 이걸로 확인해요.
+
+## 남은 제안 (사용자가 원하면)
+- vts_auto_cli.exe를 더블클릭했을 때 안내 메시지
+- 워크플로에서 태그 빌드를 릴리즈에 자동 첨부
+- config.json(개발용)을 저장소에서 빼기 — 단, 테스트가 이 파일을 읽으므로 tests용 config로 옮긴 뒤에

@@ -274,6 +274,11 @@ FRIENDLY = [
      "VTube Studio에 연결할 수 없어요.",
      "VTube Studio가 켜져 있는지, VTS 설정의 ‘Start API (allow plugins)’가 켜져 있는지 확인해 주세요. "
      "포트 번호를 바꿨다면 [설정] → 고급에서 같은 번호로 맞춰 주세요."),
+    (("vcomp140", "Failed to load dynlib", "DLL load failed"),
+     "학습에 필요한 윈도우 구성 요소를 불러오지 못했어요.",
+     "1) 'Microsoft Visual C++ 재배포 가능 패키지(x64)'를 설치하고 프로그램을 다시 켜 주세요: "
+     "https://aka.ms/vs/17/release/vc_redist.x64.exe  "
+     "2) 그래도 같으면 도움말 → [문제 보고용 정보 복사] 내용을 보내 주세요."),
     (("developer name", "plugin name"),
      "VTube Studio가 이 도구의 플러그인 이름을 거부했어요.",
      "[설정] → 고급 설정의 JSON에서 \"vts\"의 plugin_name·plugin_developer가 3~32자인지 확인해 주세요. "

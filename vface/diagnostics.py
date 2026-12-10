@@ -13,6 +13,10 @@ def diagnostics(cfg, vts_state=None):
     lines = [f"VTS Auto Expression v{APP_VERSION}" + (" (exe)" if FROZEN else " (python)"),
              f"OS: {platform.platform()}  |  Python {platform.python_version()}",
              f"입력: {cfg['input']['source']}  |  VTS 주소: {cfg['vts']['host']}:{cfg['vts']['port']}"]
+    from . import winlibs
+    bad = [(n, st) for n, st in winlibs.REPORT if st != "OK"]
+    if bad:
+        lines.append("DLL 문제: " + "; ".join(f"{n} {st}" for n, st in bad))
     if vts_state:
         lines.append("VTS 상태: " + ("연결됨 " + str(vts_state.get("version", "")) if vts_state.get("ok") else "연결 안 됨"))
     try:

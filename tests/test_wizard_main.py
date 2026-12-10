@@ -8,8 +8,8 @@ QMessageBox.warning = staticmethod(lambda *a, **k: print("[경고창]", a[2][:20
 import wizard as W, vts_auto_gui as G
 
 core.CONFIG_PATH = Path("/tmp/app_wizard/config.json"); core.DATA_ROOT = Path("/tmp/app_wizard/data"); core.TOKEN_PATH = core.DATA_ROOT / "vts_token.txt"
-c = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8")); c["setup_done"] = False; import shutil; M = core.DATA_ROOT / "vts" / "model.joblib"; shutil.move(str(M), "/tmp/model_backup.joblib"); c["hotkeys"]["enabled"] = False
-core.CONFIG_PATH.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+c = json.loads(core.CONFIG_PATH.read_text()); c["setup_done"] = False; import shutil; M = core.DATA_ROOT / "vts" / "model.joblib"; shutil.move(str(M), "/tmp/model_backup.joblib"); c["hotkeys"]["enabled"] = False
+core.CONFIG_PATH.write_text(json.dumps(c, ensure_ascii=False))
 vts = MockVTS(port=8001)
 vts.expr = {f: False for f in ["XD.exp3.json", "Pout.exp3.json", "TailWag.exp3.json", "Tilt.exp3.json"]}
 vts.inputs = lambda: vts_frame("smile", time.monotonic())
@@ -23,6 +23,6 @@ end = time.monotonic() + 6
 while time.monotonic() < end: app.processEvents(); time.sleep(0.01)
 print("마법사 자동으로 열림:", bool(opened))
 print("실행 중:", bool(w.worker and w.worker.isRunning()), "| VTS 제어 없이 테스트:", w.chk_dry.isChecked(), "| 상태:", w.run_status.text())
-print("setup_done 저장:", json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))["setup_done"])
+print("setup_done 저장:", json.loads(core.CONFIG_PATH.read_text())["setup_done"])
 w.grab().save("/tmp/main_after_wizard.png")
 w.close()
