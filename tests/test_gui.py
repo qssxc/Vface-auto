@@ -66,7 +66,7 @@ w.tabs.setCurrentWidget(w.tab_settings); wait_until(0.5); shot("settings")
 from PySide6.QtTest import QTest
 from PySide6.QtCore import Qt
 w.sld_sens.setValue(3); w.sld_sens.sliderReleased.emit(); wait_until(0.1)
-print("민감도 3 →", w.dsp_on.value(), w.dsp_off.value(), w.spn_hold.value(), "|", w.lbl_sens.text())
+print("민감도 3 →", w.dsp_on.value(), w.dsp_off.value(), w.dsp_hold.value(), "|", w.lbl_sens.text())
 ed = w.txt_hk["pause"]; ed.setFocus(); wait_until(0.1)
 QTest.keyClick(ed, Qt.Key_F9, Qt.ControlModifier | Qt.ShiftModifier); wait_until(0.1)
 QTest.keyClick(w.txt_hk["mark"], Qt.Key_M)  # 조합키 없이 글자만 → 거부돼야 함
@@ -75,6 +75,6 @@ print("일시정지 단축키:", ed.combo, "| 표시(글자만 눌렀을 때):",
 w.btn_adv.setChecked(True); wait_until(0.3); shot("settings_adv")
 w.save_settings(); wait_until(0.3)
 c2 = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))
-print("저장됨:", c2["detection"]["on_threshold"], c2["detection"]["hold_frames"], c2["hotkeys"]["pause"])
+print("저장됨:", c2["detection"]["on_threshold"], c2["detection"]["hold_sec"], c2["hotkeys"]["pause"])
 print("세션 목록:", [w.lst_sessions.item(i).text() for i in range(w.lst_sessions.count())])
 w.close()

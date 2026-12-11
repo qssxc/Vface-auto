@@ -128,7 +128,7 @@ function clusterBox(cl) {
     ...DATA.all_labels.map(l => el("option", { value: l }, `기존 레이블: ${l}`)));
   box.append(el("div", { class: "row" },
     el("b", {}, `패턴 ${cl.id + 1}`),
-    el("span", { class: "hint", style: "margin:0" }, `${cl.episodes.length}번 등장` + (cl.marked ? ` · 표시 ${cl.marked}회` : "")),
+    el("span", { class: "hint", style: "margin:0" }, `${cl.episodes.length}번 등장` + (cl.sessions > 1 ? ` · 방송 ${cl.sessions}개에서` : "") + (cl.per_hour ? ` · 1시간에 약 ${cl.per_hour}번` : "") + (cl.marked ? ` · 표시 ${cl.marked}회` : "")),
     mode, name));
   const mini = el("div", { class: "mini" });
   for (const ep of cl.episodes) {

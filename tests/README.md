@@ -8,6 +8,8 @@ python tests/test_webcam_live.py   # v4 데이터 이전 → 학습 → 실시�
 python tests/test_vts_source.py    # VTS 트래킹 입력으로 녹화 → 학습 → 실행, 표정 on/off 전환
 python tests/test_commands.py      # 모두 끄기·일시정지·단축키 겹침 경고
 python tests/test_mine_v5.py       # 방송 후보 찾기·새 패턴·반영
+python tests/test_mine_filters.py  # 끊김 앞뒤 버리기·평소 얼굴 빼기·패턴 순서·머리 필터·긴 구간·새로움 기준
+python tests/test_timing.py        # 초 단위 통일(수신 속도가 달라도 같은 시각에 켜짐)·표정별 기준·쿨다운·이전 config/모델 이전
 python tests/test_gui.py           # GUI 각 탭 화면 (/tmp/gui_*.png)
 python tests/test_wizard.py        # 처음 설정 마법사 전체 흐름 (/tmp/wiz_*.png)
 python tests/test_wizard_main.py   # 첫 실행 시 마법사 자동 열기 → 테스트 시작 (test_wizard 다음에)
@@ -27,4 +29,4 @@ python tests/test_early_log.py     # 로그 창이 생기기 전 로그·로그 
 py -3.13 -m venv .venv-test
 .venv-test\Scripts\python -m pip install -r requirements.txt websockets
 ```
-테스트 데이터는 `/tmp/app_webcam`, `/tmp/app_vts`, `/tmp/app_vbridger`에 만들어져요.
+테스트 데이터는 `/tmp/app_webcam`, `/tmp/app_vts`, `/tmp/app_vbridger`, `/tmp/app_minef`, `/tmp/app_timing`에 만들어져요.

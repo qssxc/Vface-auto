@@ -1,4 +1,4 @@
-# VTS Auto Expression  0.9.7-beta
+# VTS Auto Expression  0.9.8-beta
 
 **내 표정을 학습해서** 버튼 대신 표정만으로 VTube Studio 표정·핫키를 켜고 끄고, **꼬리·귀 같은 파라미터를 감정 세기에 따라 연속으로 움직이는** 도구입니다.
 방송을 녹화해 두면 비슷한 표정을 찾아서 학습 데이터를 늘리고, 내가 자주 짓는 새 표정 패턴도 찾아 줘요.
@@ -211,14 +211,23 @@ GUI의 [설정] 탭에서 대부분 바꿀 수 있어요. 레이블·액션·mot
 | | `vbridger_added_by` (`auto`) | VBridger 입력으로 쓸 플러그인 이름. `auto`는 'VBridger' 우선, 없으면 다른 플러그인 전부. `all`은 전부 |
 | | `vbridger_normalize` (true) | 출력 범위를 0~1로 맞추기 |
 | | `vbridger_still_sec` (1.0) | 값이 이 시간 넘게 그대로면 '얼굴 없음' |
-| `detection` | `on_threshold` 0.75 / `off_threshold` 0.45 | 켜지는/꺼지는 기준 |
-| | `hold_frames` 6, `min_active_sec` 0.8, `smoothing` 0.5 | 연속 프레임, 최소 유지, 평활화 |
-| | `window_frames` 15 | 시간 창 (바꾸면 다시 학습) |
+| `detection` | `on_threshold` 0.75 / `off_threshold` 0.45 | 켜지는/꺼지는 기준 (공통값) |
+| | `cooldown_sec` 0 | 꺼진 뒤 다시 켜기까지 쉬는 시간 (공통값) |
+| | `hold_sec` 0.2, `min_active_sec` 0.8, `smoothing_sec` 0.05 | 기준을 계속 넘어야 하는 시간, 최소 유지, 값 부드럽게 (모두 초) |
+| | `window_sec` 0.5 | 시간 창 (바꾸면 다시 학습) |
+| `labels[]` | `on_threshold`, `off_threshold`, `cooldown_sec` | 표정마다 따로 정한 값. [표정·움직임] 탭에서 바꿔요. 없으면 공통값 |
 | `triggers_enabled` | true | false면 파라미터만 |
 | `manual` | `enabled` true, `hold_sec` 10, `poll_sec` 0.5 | 수동 조작 양보 |
 | `hotkeys` | `enabled`, `pause`, `mark`, `release_all`, `toggle_triggers` | 전역 단축키 (pynput 형식) |
 | `stream` | `thumb_fps` 5, `thumb_width` 160 | 방송 녹화 썸네일 |
 | `mine` | `novelty_scale` 1.0 등 | 후보 찾기 (평범한 얼굴이 새 패턴으로 많이 뜨면 `novelty_scale` ↑) |
+| | `loss_pad_sec` 1.0, `still_sec` 0.3 | 얼굴을 놓친 앞뒤로 버리는 시간, 값이 이 시간 넘게 똑같으면 '놓침' |
+| | `common_ratio` 0.02, `common_min_sec` 30 | 방송에서 이만큼 자주 보인 얼굴은 '평소 얼굴'이라 새 패턴에서 빼요 |
+| | `head_pose_limit` 3, `head_motion_limit` 1 | 머리가 평소보다 크게 돌아가거나 빠르게 움직인 구간은 새 패턴에서 빼요 |
+| | `max_episode_sec` 8 | 이보다 긴 후보는 잘라요 (새 패턴은 자세 변화로 보고 빼요) |
+| | `per_hour_cap` 6 | 패턴 순서: 여러 방송에 나온 것 먼저, 방송 1시간에 이 횟수까지만 세요 |
+
+> 0.9.7 이전의 프레임 단위 값(`hold_frames`, `window_frames`, `smoothing`, `mine.min_frames` 등)은 처음 불러올 때 30fps 기준으로 초 단위로 바뀌어요. 이전에 학습한 모델도 그대로 쓸 수 있어요.
 
 ---
 
@@ -275,6 +284,7 @@ data/
 ## 버전 기록
 테스터 배포부터는 `0.9.x-beta` 번호를 써요. 아래 v1~v5는 개발 중 내부 번호예요.
 
+- **0.9.8-beta**: 방송 후보 찾기·표정 켜기 개선 — 얼굴을 놓친 앞뒤(값이 멈춘 구간 포함)는 후보에서 빼고 다시 잡힌 직후 0.5초는 판정을 쉼, 방송에서 자주 보인 '평소 얼굴'(옆 모니터 보기 등)은 새 패턴에서 뺌, 머리 방향·위치 값은 새 패턴 특징에서 빼고 크게 움직인 구간을 거르는 데만 씀, 너무 긴 후보는 자르거나(표정) 뺌(새 패턴), 새 패턴 순서를 '여러 방송에 나온 것 → 1시간당 횟수(상한)' 순으로, 새로움 기준을 녹화를 구간 단위로 떼어 재도록 바꿈. 표정마다 켜짐·꺼짐 기준과 '다시 켜기까지' 쉬는 시간을 따로 정할 수 있음([표정·움직임] 탭). 시간 값을 모두 초 단위로 통일해서 입력이 30fps보다 느려도 똑같이 동작함 (기존 설정·모델은 자동으로 이어서 씀)
 - **0.9.7-beta**: 일부 PC의 exe에서 학습할 때 "vcomp140.dll을 불러오지 못함" 오류 대응 — 프로그램 시작 시(Qt보다 먼저) 학습 라이브러리 DLL을 미리 올림, 빌드에 scikit-learn DLL을 직접 포함, selftest에 DLL 확인 추가, 오류 시 Visual C++ 런타임 설치 안내, 문제 보고 정보에 DLL 상태 포함
 - **0.9.6-beta**: 코어를 기능별 모듈(vface 패키지)로 나눔 (동작 변화 없음, vts_core.py는 입구만), VBridger 표시에서 "(아이폰)" 뺌(웹캠·안드로이드도 됨), VBridger 입력에서 웹캠 전용 눈 값(눈 크게 뜨기 등)을 바꿀 때 범위를 VBridger 기본 출력(0~1 정규화)에 맞춤
 - **0.9.5-beta**: 웹캠 직접 입력을 선택지에서 숨김(VTS 트래킹·VBridger만), 웹캠 전용 값(bs:/in:웹캠 이름)을 쓰는 움직임을 VTS·VBridger 값으로 자동 변환(실행할 때 + 표정·움직임 탭에서 저장), 움직임 입력을 바꾸면 이전 입력에 맞춘 범위 초기화
