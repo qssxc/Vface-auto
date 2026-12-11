@@ -5,7 +5,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 안내예요. claude.ai 
 ## 무엇인가
 VTube Studio(VTS)용 도구. 사용자의 얼굴 입력을 학습해서 VTS 표정/핫키 on/off와 꼬리·귀 같은 파라미터를
 버튼 대신 자동으로 움직여요. 개발자는 방송인이 아니라서 테스터(버튼 대신 자동화가 필요한 VTuber)에게
-`0.9.x-beta`로 배포하고 피드백을 받는 중이에요. 저장소 이름: Vface-auto. 현재 버전: **0.9.6-beta**.
+`0.9.x-beta`로 배포하고 피드백을 받는 중이에요. 저장소 이름: Vface-auto. 현재 버전: **0.9.7-beta** (`vface/paths.py`의 APP_VERSION, README 변경 기록과 같이 올려요).
 
 ## 사용자와 말하는 방식
 - 사용자는 한국어로 대화해요. 답변, UI 문구, 로그, 주석, 문서는 모두 **쉬운 한국어 해요체**로.
@@ -22,7 +22,8 @@ vts_auto_expr.py  CLI (exe: vts_auto_cli.exe): record/train/run/stream-record/mi
 vts_core.py       코어 입구(80줄). vface의 모든 것을 다시 내보냄. 바뀌는 값(SOURCE, *_PATH, SOURCE_FACTORY)은
                   _Core 모듈 클래스가 vface.paths / vface.inputs로 읽기·쓰기를 넘겨요
 vface/            코어 (기능별): paths, logs, config, features, vts_api, vts_check, inputs/{webcam,vts,vbridger,glyph},
-                  samples, training, triggers, motions, actions, hotkeys, streams, sessions, mining, diagnostics
+                  samples, training, triggers, motions, actions, hotkeys, streams, sessions, mining, diagnostics,
+                  winlibs (윈도우 exe 시작 시 Qt보다 먼저 scikit-learn DLL(vcomp140 등)을 올려 둠 — GUI·CLI 입구 맨 앞에서 불러요)
 review_template.html  방송 후보 검토 페이지
 packaging/        vts_auto.spec (PyInstaller onedir, GUI+CLI), build_windows.bat
 .github/workflows/build-windows.yml  태그 v* 또는 수동 실행 → selftest → GUI 스모크(스크린샷) → 아티팩트
