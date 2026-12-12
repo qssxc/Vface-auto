@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from . import paths
-from .config import save_config
+from .config import free_key, save_config
 from .features import window_features
 from .logs import AppError, log
 from .samples import load_segments, migrate_old_csv, samples_header_names
@@ -273,11 +273,7 @@ def mine(cfg, sessions=None, open_browser=True):
 
 
 def next_free_key(cfg):
-    used = {str(l["key"]) for l in cfg["labels"]}
-    for k in "0123456789abcdefghijklnortuvwxyz":  # m, p, q, s 는 다른 기능에서 쓰므로 제외
-        if k not in used:
-            return k
-    return None
+    return free_key(l["key"] for l in cfg["labels"])
 
 
 def apply_review(cfg, path):

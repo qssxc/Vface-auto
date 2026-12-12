@@ -170,7 +170,9 @@ class LiveSession(_BaseSession):
         self.hk = None
         self.logger = None
         try:
-            self.src = open_source(cfg, self.names)
+            # 그냥 실행할 때는 OBS 화면을 받지 않아요 (방송 부담 줄이기). 방송 녹화를 같이 하거나 use_in_run이면 받아요.
+            self.src = open_source(cfg, self.names,
+                                   preview=bool(log_stream or (cfg.get("obs") or {}).get("use_in_run")))
             if not dry_run:
                 self.vts = VTSClient(cfg["vts"], role="제어")
                 self.vts.authenticate()

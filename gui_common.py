@@ -270,6 +270,14 @@ class StatusWatcher(QThread):
 
 
 FRIENDLY = [
+    # OBS 오류는 VTS 연결 오류(10061 등)와 섞이지 않게 먼저 봐요
+    (("OBS 비밀번호",),
+     "OBS 비밀번호를 확인해 주세요.",
+     "OBS 메뉴 [도구 → WebSocket 서버 설정 → 연결 정보 표시]에서 비밀번호를 복사해 [설정]의 OBS 비밀번호 칸에 넣어 주세요."),
+    (("OBS WebSocket",),
+     "OBS에 연결하지 못했어요.",
+     "OBS가 켜져 있는지, OBS 메뉴 [도구 → WebSocket 서버 설정]에서 ‘WebSocket 서버 사용’이 켜져 있는지, "
+     "포트 번호(기본 4455)가 [설정]과 같은지 확인해 주세요. OBS 화면을 안 쓰려면 [설정]에서 체크를 끄면 돼요."),
     (("10061", "Connection refused", "연결할 수 없어요", "ConnectionRefused"),
      "VTube Studio에 연결할 수 없어요.",
      "VTube Studio가 켜져 있는지, VTS 설정의 ‘Start API (allow plugins)’가 켜져 있는지 확인해 주세요. "

@@ -38,11 +38,14 @@ DEFAULT_CONFIG = {
     "motions": [],
     "setup_done": False,
     "stream": {"thumb_fps": 5, "thumb_width": 160},
+    # OBS 화면: 미리보기·방송 녹화 썸네일만 OBS 소스의 스크린샷으로 (학습 값은 그대로). 비밀번호는 data/obs_password.txt
+    "obs": {"enabled": False, "host": "localhost", "port": 4455, "source": "",
+            "fps": 2, "width": 320, "use_in_run": False},
     "mine": {"episode_on": 0.3, "episode_keep": 0.15, "min_frames": 8, "max_gap": 10,
              "max_per_label": 40, "novel_min_frames": 15, "novelty_percentile": 99, "novelty_scale": 1.0,
              "min_cluster_size": 3, "max_clusters": 12},
 }
-SECTIONS = ("input", "vts", "detection", "train", "manual", "hotkeys", "stream", "mine")
+SECTIONS = ("input", "vts", "detection", "train", "manual", "hotkeys", "stream", "mine", "obs")
 
 
 # ----------------------------------------------------------------------------
@@ -55,6 +58,22 @@ def plugin_ids(vcfg):
         v = str(vcfg.get(key) or "").strip()
         out.append(v if 3 <= len(v) <= 32 else DEFAULT_CONFIG["vts"][key])
     return tuple(out)
+
+
+# 레이블 키: 명령줄 녹화에서 누르는 키. m·p·q·s는 다른 기능에서 써서 빼요.
+KEY_CHARS = "0123456789abcdefghijklnortuvwxyz"
+
+
+def free_key(used):
+    """아직 안 쓴 레이블 키. 한 글자 키를 다 쓰면 k1, k2 …를 줘요 (명령줄 녹화 키로는 못 쓰지만 겹치지 않아요)."""
+    used = {str(k) for k in used}
+    for k in KEY_CHARS:
+        if k not in used:
+            return k
+    i = 1
+    while f"k{i}" in used:
+        i += 1
+    return f"k{i}"
 
 
 def fill_defaults(cfg):

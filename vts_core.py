@@ -21,6 +21,7 @@ VTS Auto Expression — 코어 입구
   vface/sessions.py     녹화·방송 녹화·실행 세션
   vface/mining.py       방송 녹화에서 표정 후보 찾기
   vface/diagnostics.py  문제 보고용 정보
+  vface/obs.py          OBS 화면 받기 (미리보기·방송 녹화 썸네일용)
 
 입력(VTS 트래킹 · VBridger · 웹캠) → 0.5초 시간 창 → 표정별 독립 분류기
   ├→ 그룹별 오발동 방지 → 표정/핫키 on/off   (수동 조작 감지 시 그 그룹은 양보)
@@ -53,6 +54,7 @@ from vface.sessions import *                  # noqa: F401,F403
 from vface.vts_check import *                 # noqa: F401,F403
 from vface.diagnostics import *               # noqa: F401,F403
 from vface.mining import *                    # noqa: F401,F403
+from vface.obs import *                       # noqa: F401,F403
 
 # 실행 중에 바뀌는 값은 복사해 두지 않고 원래 모듈에서 읽고 써요.
 # (예: core.SOURCE는 use_source() 뒤의 값, 테스트의 core.CONFIG_PATH = ...는 vface.paths에 반영)
