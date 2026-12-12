@@ -1,5 +1,7 @@
 # VTS Auto Expression  0.9.7-beta
 
+다운로드 -> https://github.com/qssxc/Vface-auto/releases
+
 **내 표정을 학습해서** 버튼 대신 표정만으로 VTube Studio 표정·핫키를 켜고 끄고, **꼬리·귀 같은 파라미터를 감정 세기에 따라 연속으로 움직이는** 도구입니다.
 방송을 녹화해 두면 비슷한 표정을 찾아서 학습 데이터를 늘리고, 내가 자주 짓는 새 표정 패턴도 찾아 줘요.
 
