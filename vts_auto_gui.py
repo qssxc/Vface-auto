@@ -366,6 +366,25 @@ class MainWindow(QMainWindow):
         f.addRow(note("칸을 클릭하고 원하는 키 조합을 누르면 등록돼요. <b>VTS 핫키와 같은 조합은 피하세요</b>. "
                       "동시에 눌리면 로그에 경고가 떠요. Stream Deck에서 보낸 키도 받아요."))
         mid.addWidget(g)
+        g = QGroupBox("OBS 화면  (선택)"); f = QFormLayout(g)
+        self.chk_obs = QCheckBox("녹화 미리보기·방송 녹화 썸네일을 OBS 화면으로"); f.addRow(self.chk_obs)
+        self.txt_obs_host = QLineEdit(); self.spn_obs_port = QSpinBox(); self.spn_obs_port.setRange(1, 65535)
+        hp = QHBoxLayout(); hp.addWidget(self.txt_obs_host, 2); hp.addWidget(QLabel("포트")); hp.addWidget(self.spn_obs_port, 1)
+        f.addRow("OBS 주소", hp)
+        self.txt_obs_pw = QLineEdit(); self.txt_obs_pw.setEchoMode(QLineEdit.Password)
+        self.txt_obs_pw.setPlaceholderText("OBS WebSocket 비밀번호 (없으면 비워 두기)")
+        f.addRow("비밀번호", self.txt_obs_pw)
+        self.cmb_obs_src = QComboBox(); self.cmb_obs_src.setEditable(True)
+        self.cmb_obs_src.lineEdit().setPlaceholderText("예: 카메라, 웹캠, VTube Studio")
+        self.btn_obs_check = QPushButton("OBS 소스 목록 불러오기 · 연결 확인"); self.btn_obs_check.clicked.connect(self.check_obs)
+        f.addRow("받을 소스", self.cmb_obs_src); f.addRow(self.btn_obs_check)
+        self.chk_obs_run = QCheckBox("그냥 실행할 때도 받기  (보통은 꺼 두세요)"); f.addRow(self.chk_obs_run)
+        f.addRow(note("카메라는 OBS가 쓰고 있어서, 이 도구는 OBS에게 화면 사진만 작게·가끔(초당 2장) 받아요. "
+                      "표정 학습에는 쓰지 않아요. OBS 메뉴 <b>[도구 → WebSocket 서버 설정]</b>에서 서버를 켜고 "
+                      "<b>[연결 정보 표시]</b>의 비밀번호를 넣어 주세요.<br>"
+                      "<b>얼굴이 나오는 카메라 소스를 고르면 방송 녹화 썸네일에 실제 얼굴 사진이 저장돼요</b> "
+                      "(이 PC의 data 폴더에만, 밖으로 보내지 않아요). 얼굴 대신 아바타를 보려면 VTube Studio 소스를 고르세요."))
+        mid.addWidget(g)
         r = QHBoxLayout()
         bs = QPushButton("저장"); bs.setMinimumHeight(36); bs.clicked.connect(self.save_settings)
         br = QPushButton("되돌리기"); br.clicked.connect(self.reload_config)
@@ -494,6 +513,11 @@ class MainWindow(QMainWindow):
         self.chk_hk.setChecked(bool(c["hotkeys"].get("enabled", True)))
         for a, e in self.txt_hk.items():
             e.set_combo(c["hotkeys"].get(a, ""))
+        o = c["obs"]
+        self.chk_obs.setChecked(bool(o.get("enabled"))); self.chk_obs_run.setChecked(bool(o.get("use_in_run")))
+        self.txt_obs_host.setText(o.get("host") or "localhost"); self.spn_obs_port.setValue(int(o.get("port") or 4455))
+        self.txt_obs_pw.setText(core.load_password())
+        self.cmb_obs_src.setEditText(o.get("source") or "")
         self._sens_from_numbers()
         self._source_ui()
         self.rec_shim.cfg = copy.deepcopy(c)
@@ -504,12 +528,6 @@ class MainWindow(QMainWindow):
 
     def refresh_all(self):
         c = self.cfg
-        model = "없음"
-        if core.MODEL_PATH.exists():
-            try:
-                b = core.load_model(); model = f"{len(b['detectors'].labels)}개 표정"
-            except AppError:
-                model = "다시 학습 필요"
         self.model_chip = self._model_status()
         self._render_chips()
         hk = c["hotkeys"]
@@ -537,11 +555,16 @@ class MainWindow(QMainWindow):
         """(색, 문구) 학습 상태"""
         if not core.MODEL_PATH.exists():
             return "#d33", "학습 안 됨"
-        try:
-            b = core.load_model()
-        except AppError:
+        st = core.MODEL_PATH.stat()
+        key = (str(core.MODEL_PATH), st.st_mtime_ns, st.st_size)
+        if getattr(self, "_model_cache", (None,))[0] != key:  # 모델 파일이 바뀌었을 때만 다시 읽어요 (탭 바꿀 때 멈춤 방지)
+            try:
+                self._model_cache = (key, set(core.load_model()["detectors"].labels))
+            except AppError:
+                self._model_cache = (key, None)
+        labels = self._model_cache[1]
+        if labels is None:
             return "#d98a00", "다시 학습 필요 (이전 버전 모델)"
-        labels = set(b["detectors"].labels)
         counts = core.sample_counts()
         want = {l for l in core.detected_labels(self.cfg) if counts.get(l, 0) > 0}
         newer = core.DATA_PATH.exists() and core.DATA_PATH.stat().st_mtime > core.MODEL_PATH.stat().st_mtime + 1
@@ -810,7 +833,7 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "review.json 선택", start, "검토 결과 (*.json)")
         if not path:
             return
-        cfg = self.cfg
+        cfg = copy.deepcopy(self.cfg)  # 작업 스레드가 고치는 설정은 화면의 설정과 따로 (끝나면 다시 불러와요)
 
         def done(res):
             counts, added = res
@@ -848,9 +871,38 @@ class MainWindow(QMainWindow):
                 self.error(f"'{ACTION_LABELS[a]}'와 '{ACTION_LABELS[combos[t]]}'의 단축키가 같아요."); return
             combos[t] = a
             c["hotkeys"][a] = t
+        o = c["obs"]
+        o.update(self._obs_form())
+        if o["enabled"] and not o["source"]:
+            self.error("OBS 화면을 쓰려면 받을 소스를 골라 주세요. [OBS 소스 목록 불러오기]를 누르면 고를 수 있어요."); return
+        core.save_password(self.txt_obs_pw.text())   # 비밀번호는 config.json이 아니라 data 폴더에
         core.save_config(c)
         core.log("[안내] 설정을 저장했어요." + ("  입력 소스를 바꿨어요: 이 소스로 녹화·학습을 해야 실행할 수 있어요." if old_src != c["input"]["source"] else ""))
         self.reload_config()
+
+    def _obs_form(self):
+        return {"enabled": self.chk_obs.isChecked(), "use_in_run": self.chk_obs_run.isChecked(),
+                "host": self.txt_obs_host.text().strip() or "localhost", "port": self.spn_obs_port.value(),
+                "source": self.cmb_obs_src.currentText().strip()}
+
+    def check_obs(self):
+        ocfg = dict(self.cfg["obs"], **self._obs_form())
+        pw = self.txt_obs_pw.text().strip()
+
+        def done(res):
+            cur = self.cmb_obs_src.currentText()
+            self.cmb_obs_src.clear(); self.cmb_obs_src.addItems(res["sources"]); self.cmb_obs_src.setEditText(cur)
+            msg = f"OBS에 연결했어요. 소스 {len(res['sources'])}개를 목록에 넣었어요."
+            if res["ms"] is not None:   # 소스를 골라 두었으면 obs_check가 한 장 받아 봐요 (없는 소스면 오류로 알려요)
+                msg += (f"\n\n‘{ocfg['source']}’ 화면 한 장에 {res['ms']:.0f}ms 걸렸어요"
+                        + (f" ({res['size'][0]}×{res['size'][1]})" if res.get("size") else "") + ".")
+                if res["ms"] > core.SLOW_SEC * 1000:
+                    msg += "\nOBS가 바쁜 편이에요. 실제로 받을 때는 간격을 스스로 늘려서 방송에 부담을 주지 않아요."
+                msg += "\n\n[저장]을 눌러야 적용돼요."
+            else:
+                msg += "\n\n받을 소스를 목록에서 고른 뒤 [저장]을 눌러 주세요."
+            QMessageBox.information(self, "OBS 연결 확인", msg)
+        self._run_task(lambda: core.obs_check(ocfg, pw), done, (self.btn_obs_check,))
 
     def save_json(self):
         if self.worker and self.worker.isRunning():

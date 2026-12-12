@@ -21,6 +21,9 @@ python tests/test_encoding.py      # 영어 윈도우처럼 한글을 못 쓰는
 python tests/test_status.py        # 상태 표시·문제 보고 정보·로그 파일·쉬운 오류 문구 (test_wizard 다음에)
 python tests/test_shutdown.py      # 종료할 때 백그라운드 작업이 남아 있어도 강제 종료되지 않는지
 python tests/test_early_log.py     # 로그 창이 생기기 전 로그·로그 창 오류로 프로그램이 죽지 않는지
+python tests/test_record_drop.py   # 녹화 중 입력이 끊겨도 녹화 화면이 멈추지 않고, 다시 켜면 이어서 녹화되는지
+python tests/test_rename_swap.py   # 표정 이름 맞바꾸기에도 녹화가 안 섞이는지, 표정이 32개를 넘어도 키가 겹치지 않는지
+python tests/test_obs.py           # OBS 화면: 인증·스크린샷, 녹화·방송 녹화 화면, 꺼짐/복구, 느릴 때 간격, 비밀번호 저장 (가짜 OBS: mock_obs.py)
 ```
 윈도우에서는 저장소 폴더에 테스트용 가상환경을 따로 만들어 쓰면 편해요 (`.venv-test`, git에는 안 올라가요):
 ```
