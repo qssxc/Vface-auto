@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+import gui_theme as theme
 import vts_core as core
 from gui_common import Preview, SessionWorker, TaskWorker, pretty_combo
 
@@ -26,18 +27,17 @@ def big(text, size=15, bold=True):
     return l
 
 
-def para(text, color="#444"):
+def para(text, tone="strong"):
     l = QLabel(text)
     l.setWordWrap(True)
     l.setTextFormat(Qt.RichText)
-    l.setStyleSheet(f"color:{color}; line-height:150%;")
-    return l
+    return theme.set_tone(l, tone)
 
 
-def card(widget_or_layout, color="#f6f7fb"):
+def card(widget_or_layout, soft=False):
     f = QFrame()
-    f.setStyleSheet(f"QFrame#card {{ background:{color}; border:1px solid #e1e3ea; border-radius:10px; }}")
-    f.setObjectName("card")
+    f.setObjectName("card")         # 색은 gui_theme QSS (soft = 조금 옅은 배경)
+    f.setProperty("soft", bool(soft))
     v = QVBoxLayout(f); v.setContentsMargins(14, 12, 14, 12)
     if isinstance(widget_or_layout, QWidget):
         v.addWidget(widget_or_layout)
@@ -92,11 +92,11 @@ class WelcomePage(Page):
             ("표정 녹화", "표정마다 10초 정도, 화면 안내를 따라 하면 돼요"),
             ("자동 학습", "기다리기만 하면 돼요"),
         ], 1):
-            steps.addWidget(para(f"<b>{i}. {t}</b> &nbsp; <span style='color:#888'>{d}</span>"))
+            steps.addWidget(para(f"<b>{i}. {t}</b> &nbsp; " + theme.span(d, "faint")))
         v.addWidget(card(steps))
         v.addSpacing(8)
         v.addWidget(para("모두 합쳐 <b>10분 정도</b> 걸려요. 녹화한 얼굴 데이터는 <b>이 컴퓨터에만</b> 저장되고 어디에도 보내지 않아요.",
-                         "#666"))
+                         "muted"))
         v.addStretch(1)
 
 
@@ -122,7 +122,7 @@ class ConnectPage(Page):
         self.port = QSpinBox(); self.port.setRange(1, 65535); self.port.setValue(int(wiz.cfg["vts"]["port"]))
         row.addWidget(self.host); row.addWidget(QLabel("포트")); row.addWidget(self.port); row.addStretch(1)
         v.addLayout(row)
-        self.status = para("", "#444")
+        self.status = para("", "strong")
         v.addWidget(card(self.status))
         v.addStretch(1)
         self.ok = False
@@ -147,18 +147,18 @@ class ConnectPage(Page):
     def _done(self, info):
         self.wiz.vts_info = info
         ex = info.get("expressions", [])
-        lines = ["<span style='color:#2e9e5b; font-size:15px'><b>✓ 연결됐어요</b></span>"]
+        lines = [f"<span style='color:{theme.c('ok')}; font-size:15px'><b>✓ 연결됐어요</b></span>"]
         lines.append(f"모델: <b>{info.get('model') or '(이름 없음)'}</b>" if info.get("model_loaded") else
-                     "<span style='color:#d33'>VTS에 모델이 불러와져 있지 않아요. 모델을 불러온 뒤 [다시 확인하기]를 눌러 주세요.</span>")
+                     theme.span("VTS에 모델이 불러와져 있지 않아요. 모델을 불러온 뒤 [다시 확인하기]를 눌러 주세요.", "bad"))
         lines.append(f"VTS에 만들어 둔 표정: <b>{len(ex)}개</b>" + ("" if ex else
-                     " &nbsp;<span style='color:#d33'>← 자동으로 켤 표정이 없어요. VTS의 표정(Expression) 편집에서 먼저 만들어 주세요.</span>"))
+                     " &nbsp;" + theme.span("← 자동으로 켤 표정이 없어요. VTS의 표정(Expression) 편집에서 먼저 만들어 주세요.", "bad")))
         ff = info.get("face_found")
         if info.get("vbridger_found"):
             lines.append(f"VBridger: <b>연결됨</b> (출력 {len(info.get('vbridger_inputs', []))}개) — 다음 단계에서 VBridger를 고르세요")
         elif ff is True:
             lines.append("얼굴 트래킹: <b>인식 중</b>")
         elif ff is False:
-            lines.append("얼굴 트래킹: <span style='color:#d98a00'>얼굴이 안 보여요</span> (VTS에서 카메라/아이폰 트래킹을 켜 주세요)")
+            lines.append("얼굴 트래킹: " + theme.span("얼굴이 안 보여요", "warn") + " (VTS에서 카메라/아이폰 트래킹을 켜 주세요)")
         self.status.setText("<br>".join(lines))
         self.ok = bool(info.get("model_loaded", True)) and bool(ex)
         self.wiz.update_nav()
@@ -168,7 +168,7 @@ class ConnectPage(Page):
         from gui_common import friendly_error
         head, todo, _ = friendly_error(msg)
         known = head != msg.split("\n\n")[0].split("\n")[0]
-        self.status.setText("<span style='color:#d33'><b>연결하지 못했어요</b></span><br>"
+        self.status.setText(theme.span("연결하지 못했어요", "bad", bold=True) + "<br>"
                             + (f"{head}<br><br>{todo}" if known else
                                msg.split("\n\n")[0].replace("\n", "<br>")
                                + "<br><br>VTS가 켜져 있는지, ‘Start API (allow plugins)’가 켜져 있는지, "
@@ -191,7 +191,7 @@ class InputPage(Page):
         super().__init__(wiz)
         v = QVBoxLayout(self)
         v.addWidget(big("얼굴 움직임을 어디서 받을까요?"))
-        v.addWidget(para("잘 모르겠으면 <b>추천</b>을 그대로 두세요.", "#666"))
+        v.addWidget(para("잘 모르겠으면 <b>추천</b>을 그대로 두세요.", "muted"))
         self.grp = QButtonGroup(self)
         self.r_vts = QRadioButton("VTube Studio 트래킹 사용  (추천)")
         self.r_vb = QRadioButton("VBridger 사용")
@@ -205,19 +205,19 @@ class InputPage(Page):
         v.addWidget(card(self._opt(self.r_vb,
             "아이폰·안드로이드·웹캠 트래킹을 <b>VBridger</b>로 보내고 있다면 고르세요. VBridger가 VTS로 보내는 값을 그대로 받아요. "
             "VBridger에서 <b>Connect</b>와 <b>Start Sending</b>을 먼저 눌러 두세요. "
-            "VBridger 설정 파일을 바꾸면 다시 녹화·학습해야 해요."), "#fbfbfb"))
+            "VBridger 설정 파일을 바꾸면 다시 녹화·학습해야 해요."), soft=True))
         self.cam_card = card(self._opt(self.r_cam,
             "이 도구가 웹캠을 직접 열어서 얼굴을 더 세밀하게(51가지 값) 읽어요. 대신 <b>VTS가 같은 웹캠을 쓰고 있으면 "
-            "카메라를 열 수 없어요</b>. VTS는 아이폰 트래킹, 이 도구는 웹캠처럼 나눠 쓸 때 고르세요."), "#fbfbfb")
+            "카메라를 열 수 없어요</b>. VTS는 아이폰 트래킹, 이 도구는 웹캠처럼 나눠 쓸 때 고르세요."), soft=True)
         v.addWidget(self.cam_card)
         # 웹캠 직접 입력은 숨겨요. 이미 웹캠을 쓰는 설정일 때만 보여요.
         self.cam_card.setVisible(wiz.cfg["input"]["source"] == "webcam")
-        self.warn = para("", "#d98a00"); v.addWidget(self.warn)
+        self.warn = para("", "warn"); v.addWidget(self.warn)
         v.addStretch(1)
         {"webcam": self.r_cam, "vbridger": self.r_vb}.get(wiz.cfg["input"]["source"], self.r_vts).setChecked(True)
 
     def _opt(self, radio, desc):
-        l = QVBoxLayout(); l.addWidget(radio); d = para(desc, "#555"); d.setContentsMargins(26, 0, 0, 0); l.addWidget(d)
+        l = QVBoxLayout(); l.addWidget(radio); d = para(desc, "body"); d.setContentsMargins(26, 0, 0, 0); l.addWidget(d)
         return l
 
     def enter(self):
@@ -262,7 +262,7 @@ class ExprPage(Page):
         v = QVBoxLayout(self)
         v.addWidget(big("어떤 VTS 표정을 자동으로 켤까요?"))
         v.addWidget(para("VTS에 만들어 둔 표정이에요. 자동으로 켤 표정을 체크하고, 알아보기 쉬운 <b>이름</b>을 붙여 주세요. "
-                         "다음 단계에서 표정마다 <b>그 표정을 짓는 내 얼굴</b>을 10초씩 녹화해요.", "#555"))
+                         "다음 단계에서 표정마다 <b>그 표정을 짓는 내 얼굴</b>을 10초씩 녹화해요.", "body"))
         self.tbl = QTableWidget(0, 4)
         self.tbl.setHorizontalHeaderLabels(["사용", "VTS 표정", "이름 (내가 알아볼 이름)", "말하면서도 켜기"])
         h = self.tbl.horizontalHeader()
@@ -272,8 +272,8 @@ class ExprPage(Page):
         self.tbl.setSelectionMode(QAbstractItemView.NoSelection)
         v.addWidget(self.tbl, 1)
         v.addWidget(para("<b>말하면서도 켜기</b>: 웃음처럼 말하면서도 짓는 표정이면 체크하세요. "
-                         "입을 크게 벌리거나 삐죽 내미는 것처럼 <b>입 모양이 핵심인 표정은 체크하지 마세요</b>.", "#666"))
-        self.err = para("", "#d33"); v.addWidget(self.err)
+                         "입을 크게 벌리거나 삐죽 내미는 것처럼 <b>입 모양이 핵심인 표정은 체크하지 마세요</b>.", "muted"))
+        self.err = para("", "bad"); v.addWidget(self.err)
         self.rows = []
         self.loaded_for = None
 
@@ -371,7 +371,7 @@ class RecordPage(Page):
         h = QHBoxLayout(self)
         left = QVBoxLayout(); h.addLayout(left, 3)
         self.preview = Preview(); left.addWidget(self.preview, 1)
-        self.face = para("", "#d33"); left.addWidget(self.face)
+        self.face = para("", "bad"); left.addWidget(self.face)
         right = QVBoxLayout(); h.addLayout(right, 2)
         self.lst = QListWidget(); self.lst.setMaximumHeight(190)
         self.lst.currentRowChanged.connect(self._select)
@@ -472,16 +472,16 @@ class RecordPage(Page):
         for i, (name, title, _) in enumerate(self.steps):
             n, t = self.counts.get(name, 0), self.target(name)
             if name in self.skipped:
-                mark, col = "–  건너뜀", "#999"
+                mark, col = "–  건너뜀", "faint"
             elif n >= t:
-                mark, col = "✓  완료", "#2e9e5b"
+                mark, col = "✓  완료", "ok"
             elif n > 0:
-                mark, col = f"…  {min(99, n * 100 // t)}%", "#d98a00"
+                mark, col = f"…  {min(99, n * 100 // t)}%", "warn"
             else:
-                mark, col = "○", "#888"
+                mark, col = "○", "faint"
             it = self.lst.item(i)
             it.setText(f"{title}    {mark}")
-            it.setForeground(QColor(col))
+            it.setForeground(theme.qc(col))
         self.wiz.update_nav()
 
     def _select(self, i):
@@ -514,7 +514,7 @@ class RecordPage(Page):
         self.count_left = 3
         self.btn_start.setEnabled(False); self.btn_redo.setEnabled(False); self.btn_skip.setEnabled(False)
         self.lst.setEnabled(False)
-        self.big.setText("3"); self.big.setStyleSheet("color:#2d6cdf;")
+        self.big.setText("3"); theme.set_tone(self.big, "accent")
         self.timer.start(1000)
 
     def _tick(self):
@@ -526,7 +526,7 @@ class RecordPage(Page):
         base, t = self.counts.get(name, 0), self.target(name)
         self.goal = t if base < t else base + t // 2   # 이미 다 찼으면 절반만큼 더 녹화
         self.recording = True
-        self.big.setText("● 녹화 중"); self.big.setStyleSheet("color:#e04848;")
+        self.big.setText("● 녹화 중"); theme.set_tone(self.big, "rec")
         self.worker.session.start(name)
 
     def _snap(self, s):
@@ -536,7 +536,7 @@ class RecordPage(Page):
                 self.btn_start.setEnabled(True)
         self.counts = dict(s["counts"])
         badge = f"● REC  {self.steps[self.cur][0]}" if self.recording else ("NO FACE" if not s["face"] else "")
-        self.preview.show_image(s["image"], badge, "#e04848" if self.recording else "#666")
+        self.preview.show_image(s["image"], badge, "rec" if self.recording else "faint")
         self.face.setText("" if s["face"] else "얼굴이 안 보여요. 화면 정면을 봐 주세요. (얼굴이 안 보이는 동안은 녹화되지 않아요)")
         if self.recording:
             name = self.steps[self.cur][0]
@@ -550,7 +550,7 @@ class RecordPage(Page):
     def _finish(self):
         self.recording = False
         self.worker.session.stop()
-        self.big.setText("✓ 완료!"); self.big.setStyleSheet("color:#2e9e5b;")
+        self.big.setText("✓ 완료!"); theme.set_tone(self.big, "ok")
         self.lst.setEnabled(True)
         self._refresh_list()
         nxt = next((i for i, s in enumerate(self.steps) if not self.done(s[0]) and s[0] not in self.skipped), None)
@@ -593,7 +593,7 @@ class TrainPage(Page):
         super().__init__(wiz)
         v = QVBoxLayout(self)
         self.head = big("학습하는 중이에요…"); v.addWidget(self.head)
-        self.sub = para("보통 10~30초 걸려요.", "#666"); v.addWidget(self.sub)
+        self.sub = para("보통 10~30초 걸려요.", "muted"); v.addWidget(self.sub)
         self.bar = QProgressBar(); self.bar.setRange(0, 0); v.addWidget(self.bar)
         self.box = QVBoxLayout(); v.addLayout(self.box)
         v.addStretch(1)
@@ -633,19 +633,19 @@ class TrainPage(Page):
             r = rows.get(lab)
             line = QHBoxLayout()
             if r is None:
-                icon, msg, col = "✓", "학습했어요 (검증할 데이터가 부족해서 점수는 없어요)", "#2e9e5b"
+                icon, msg, col = "✓", "학습했어요 (검증할 데이터가 부족해서 점수는 없어요)", "ok"
             else:
                 rec = r["recall"] or 0
                 fp = max(r["fp_talking"] or 0, r["fp_other"] or 0)
                 if rec >= 0.9 and fp <= 0.05:
-                    icon, msg, col = "✓", "잘 구분돼요", "#2e9e5b"
+                    icon, msg, col = "✓", "잘 구분돼요", "ok"
                 elif rec < 0.9:
-                    icon, msg, col = "!", f"이 표정을 놓칠 때가 있어요 (잡아낸 비율 {rec * 100:.0f}%). 조금 더 또렷하게 지어서 더 녹화해 보세요.", "#d98a00"
+                    icon, msg, col = "!", f"이 표정을 놓칠 때가 있어요 (잡아낸 비율 {rec * 100:.0f}%). 조금 더 또렷하게 지어서 더 녹화해 보세요.", "warn"
                     weak.append(lab)
                 else:
-                    icon, msg, col = "!", f"다른 얼굴을 이 표정으로 착각할 때가 있어요 ({fp * 100:.0f}%). 평소 얼굴과 더 다르게 지어서 다시 녹화해 보세요.", "#d98a00"
+                    icon, msg, col = "!", f"다른 얼굴을 이 표정으로 착각할 때가 있어요 ({fp * 100:.0f}%). 평소 얼굴과 더 다르게 지어서 다시 녹화해 보세요.", "warn"
                     weak.append(lab)
-            lb = para(f"<span style='color:{col}; font-size:15px'><b>{icon}</b></span> &nbsp;<b>{lab}</b> — {msg}")
+            lb = para(f"<span style='color:{theme.c(col)}; font-size:15px'><b>{icon}</b></span> &nbsp;<b>{lab}</b> — {msg}")
             line.addWidget(lb, 1)
             if icon == "!":
                 b = QPushButton("더 녹화하기")
@@ -675,7 +675,7 @@ class DonePage(Page):
         v.addWidget(para("먼저 <b>테스트</b>로 표정이 잘 잡히는지 확인해 보세요. 테스트에서는 VTS 표정이 실제로 바뀌지 않고, "
                          "화면의 막대만 움직여요. 막대가 <b>빨간 선</b>을 넘으면 그 표정이 켜지는 거예요."))
         v.addSpacing(8)
-        self.tips = para("", "#555")
+        self.tips = para("", "body")
         v.addWidget(card(self.tips))
         v.addSpacing(10)
         row = QHBoxLayout()
@@ -683,7 +683,7 @@ class DonePage(Page):
         self.b_run = QPushButton("바로 실행하기"); self.b_run.setMinimumHeight(44)
         self.b_close = QPushButton("닫기"); self.b_close.setMinimumHeight(44)
         f = self.b_test.font(); f.setBold(True); self.b_test.setFont(f)
-        self.b_test.setStyleSheet("background:#2d6cdf; color:white; border-radius:6px; padding:0 16px;")
+        self.b_test.setProperty("primary", True)       # 파란 강조 버튼 (gui_theme QSS)
         self.b_test.clicked.connect(lambda: wiz.finish("test"))
         self.b_run.clicked.connect(lambda: wiz.finish("run"))
         self.b_close.clicked.connect(lambda: wiz.finish(None))
@@ -716,9 +716,10 @@ class SetupWizard(QDialog):
         self.cfg = copy.deepcopy(cfg)
         self.vts_info = None
         self.result_action = None
+        theme.apply(self.cfg.get("ui", {}).get("theme", "system"))   # 메인 창 없이 열려도 같은 테마로
         v = QVBoxLayout(self); v.setContentsMargins(18, 14, 18, 14)
         self.steps_lbl = QLabel(); self.steps_lbl.setTextFormat(Qt.RichText); v.addWidget(self.steps_lbl)
-        line = QFrame(); line.setFrameShape(QFrame.HLine); line.setStyleSheet("color:#e5e5e5"); v.addWidget(line)
+        line = QFrame(); line.setObjectName("hline"); line.setFrameShape(QFrame.HLine); v.addWidget(line)
         self.stack = QStackedWidget(); v.addWidget(self.stack, 1)
         self.pages = [WelcomePage(self), ConnectPage(self), InputPage(self), ExprPage(self),
                       RecordPage(self), TrainPage(self), DonePage(self)]
@@ -765,11 +766,11 @@ class SetupWizard(QDialog):
         parts = []
         for k, t in enumerate(labels):
             if k < cur:
-                parts.append(f"<span style='color:#2e9e5b'>✓ {t}</span>")
+                parts.append(theme.span(f"✓ {t}", "ok"))
             elif k == cur:
-                parts.append(f"<span style='color:#2d6cdf'><b>● {t}</b></span>")
+                parts.append(theme.span(f"● {t}", "accent", bold=True))
             else:
-                parts.append(f"<span style='color:#aaa'>○ {t}</span>")
+                parts.append(theme.span(f"○ {t}", "faint"))
         self.steps_lbl.setText("&nbsp;&nbsp;›&nbsp;&nbsp;".join(parts))
         last = self.idx == len(self.pages) - 1
         self.b_prev.setVisible(0 < self.idx and not last)

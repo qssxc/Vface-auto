@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QScrollArea, QSlider, QTableWidget, QVBoxLayout, QWidget,
 )
 
+import gui_theme as theme
 import vts_core as core
 
 FIXED = ("neutral", "talking")
@@ -25,9 +26,9 @@ def dec(s):
     return (a, b)
 
 
-def para(text, color="#555"):
-    l = QLabel(text); l.setWordWrap(True); l.setTextFormat(Qt.RichText); l.setStyleSheet(f"color:{color};")
-    return l
+def para(text, tone="body"):
+    l = QLabel(text); l.setWordWrap(True); l.setTextFormat(Qt.RichText)
+    return theme.set_tone(l, tone)
 
 
 def as_list(a):
@@ -117,7 +118,7 @@ class LabelTable(QWidget):
         solo.setToolTip("체크하면 다른 표정이 켜져 있어도 같이 켜져요 (예: 귀·꼬리 동작). "
                         "체크하지 않은 표정끼리는 한 번에 하나만 켜져요.")
         cnt = QLabel(f"{count}"); cnt.setAlignment(Qt.AlignCenter)
-        cnt.setStyleSheet("color:#2e9e5b;" if count >= 150 else "color:#d98a00;")
+        theme.set_tone(cnt, "ok" if count >= 150 else "warn")
         cnt.setToolTip("녹화된 프레임 수. 150개 이상 권장 (약 5초)")
         rm = QPushButton("삭제")
         row = {"orig": label, "name": name, "combo": combo, "talk": talk, "solo": solo, "count": cnt}
@@ -209,7 +210,6 @@ class MotionCard(QFrame):
         super().__init__()
         self.m = copy.deepcopy(motion)
         self.setObjectName("mcard")
-        self.setStyleSheet("QFrame#mcard { background:#f7f8fb; border:1px solid #e1e3ea; border-radius:10px; }")
         v = QVBoxLayout(self); v.setContentsMargins(12, 8, 12, 8); v.setSpacing(4)
         head = QHBoxLayout()
         self.title = QLabel(); f = self.title.font(); f.setBold(True); f.setPointSize(11); self.title.setFont(f)
@@ -221,7 +221,7 @@ class MotionCard(QFrame):
         wag = self.m["type"] == "wag"
 
         def lab(t):
-            l = QLabel(t); l.setStyleSheet("color:#444;"); return l
+            return theme.set_tone(QLabel(t), "strong")
         self.driver = QComboBox()
         self.param = QLineEdit(); self.param.setMaxLength(32)
         pr = QHBoxLayout(); pr.addWidget(self.param, 1)
@@ -247,7 +247,7 @@ class MotionCard(QFrame):
         if wag:
             g.addWidget(self.idle, 2, 2, 1, 2)
         g.setColumnStretch(1, 1); g.setColumnStretch(3, 1)
-        self.hint = para("", "#777"); v.addWidget(self.hint)
+        self.hint = para("", "muted"); v.addWidget(self.hint)
         # 값 채우기
         self.set_drivers(driver_choices)
         if wag:
@@ -290,13 +290,13 @@ class MotionCard(QFrame):
         self.title.setText(f"{self.param.text() or '(이름 없음)'}  ·  {kind}")
         self.str_lbl.setText(f"{self.strength.value()}")
         ok = bool(core.PARAM_NAME_RE.match(self.param.text()))
-        self.param.setStyleSheet("" if ok else "background:#fde7e5;")
+        theme.set_flag(self.param, "invalid", not ok)
         what = ("세게 흔들수록" if wag else "많이 움직일수록")
         self.hint.setText(
             (f"<b>{drv}</b> 표정이 강할수록 {what} 커져요. " if self.driver.currentData() else "")
             + f"VTS 모델 설정에서 새 파라미터를 추가해 <b>입력 = {self.param.text() or '?'}</b>, "
               "<b>출력 = 모델의 꼬리/귀 파라미터</b>로 연결하세요."
-            + ("" if ok else "<br><span style='color:#d33'>파라미터 이름은 영문·숫자만 4~32자여야 해요.</span>"))
+            + ("" if ok else "<br>" + theme.span("파라미터 이름은 영문·숫자만 4~32자여야 해요.", "bad")))
         self.changed.emit()
 
     def build(self):
@@ -426,20 +426,20 @@ class ExpressionEditor(QWidget):
         self.b_vts = QPushButton("VTS에서 표정 목록 불러오기"); self.b_vts.clicked.connect(self.want_vts.emit)
         top.addWidget(self.b_vts)
         v.addLayout(top)
-        self.vts_state = para("", "#888"); v.addWidget(self.vts_state)
+        self.vts_state = para("", "faint"); v.addWidget(self.vts_state)
         g1 = QGroupBox("표정"); l1 = QVBoxLayout(g1)
         self.labels = LabelTable(); l1.addWidget(self.labels)
         r = QHBoxLayout()
         b = QPushButton("+ 표정 추가"); b.clicked.connect(lambda: self.labels.add_row()); r.addWidget(b)
         r.addWidget(para("<b>다른 표정과 동시에</b>: 체크하지 않은 표정끼리는 한 번에 하나만 켜져요. "
-                         "귀·꼬리 동작처럼 얼굴 표정과 함께 켜져도 되는 것만 체크하세요.", "#777"), 1)
+                         "귀·꼬리 동작처럼 얼굴 표정과 함께 켜져도 되는 것만 체크하세요.", "muted"), 1)
         l1.addLayout(r)
         v.addWidget(g1, 2)
         g2 = QGroupBox("꼬리·귀 움직임  (켜고 끄기가 아니라, 표정 세기에 따라 계속 움직여요)"); l2 = QVBoxLayout(g2)
         self.motions = MotionList(); l2.addWidget(self.motions)
         v.addWidget(g2, 5)
         bot = QHBoxLayout()
-        self.status = para("", "#666"); bot.addWidget(self.status, 1)
+        self.status = para("", "muted"); bot.addWidget(self.status, 1)
         self.b_revert = QPushButton("되돌리기"); self.b_revert.clicked.connect(lambda: self.load(self.cfg))
         self.b_save = QPushButton("저장"); self.b_save.setMinimumHeight(36); self.b_save.setMinimumWidth(140)
         self.b_save.clicked.connect(self.save)
@@ -454,7 +454,7 @@ class ExpressionEditor(QWidget):
     def _mark(self):
         if self.cfg is not None and not self._loading:
             self.dirty = True
-            self.status.setText("<span style='color:#d98a00'>저장하지 않은 변경이 있어요.</span>")
+            self.status.setText(theme.span("저장하지 않은 변경이 있어요.", "warn"))
 
     def _changed(self):
         self.motions.set_driver_choices(self.labels.names(), self._input_names(self.vts_info or {}))
@@ -484,8 +484,8 @@ class ExpressionEditor(QWidget):
         self.motions.load(motions)
         self._loading = False
         self.dirty = bool(notes)
-        self.status.setText("<span style='color:#d98a00'>웹캠 전용 값을 지금 입력의 값으로 바꿨어요. "
-                            "[저장]을 누르면 반영돼요.</span><br>" + "<br>".join(notes) if notes else "")
+        self.status.setText(theme.span("웹캠 전용 값을 지금 입력의 값으로 바꿨어요. "
+                                       "[저장]을 누르면 반영돼요.", "warn") + "<br>" + "<br>".join(notes) if notes else "")
         self.vts_state.setText(f"VTS 모델 <b>{info.get('model', '')}</b>의 표정 {len(ex)}개, 핫키 {len(hk)}개를 불러왔어요." if info else
                                "VTS 표정 목록을 아직 불러오지 않았어요. 위 버튼으로 불러오면 드롭다운에서 고를 수 있어요.")
 

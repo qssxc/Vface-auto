@@ -22,7 +22,7 @@ sys.exit(G.main())
 '''
 for delay, expect in ((5, "작업이 곧 끝남 → 기다렸다가 정상 종료"), (30, "안 끝나는 작업 → 기다리지 않고 안전 종료")):
     tmp = Path(tempfile.mkdtemp())
-    for f in ("vts_core.py", "vts_auto_gui.py", "gui_common.py", "wizard.py", "editor.py", "review_template.html"):
+    for f in ("vts_core.py", "vts_auto_gui.py", "gui_common.py", "gui_theme.py", "wizard.py", "editor.py", "review_template.html"):
         shutil.copy(root / f, tmp / f)
     shutil.copytree(root / "vface", tmp / "vface", ignore=shutil.ignore_patterns("__pycache__"))
     sys.path.insert(0, str(root)); import vts_core

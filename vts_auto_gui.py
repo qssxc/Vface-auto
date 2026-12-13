@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
+import gui_theme as theme
 import vts_core as core
 from vts_core import AppError
 from gui_common import (LogBus, Preview, SessionWorker, StatusWatcher, TaskWorker, friendly_error, hline, note,
@@ -27,11 +28,11 @@ from gui_common import (LogBus, Preview, SessionWorker, StatusWatcher, TaskWorke
 
 SOURCE_LABELS = {"vts": "VTube Studio 트래킹", "vbridger": "VBridger", "webcam": "웹캠 (MediaPipe)"}
 ACTION_LABELS = {"pause": "일시정지", "mark": "표시", "release_all": "모두 끄기", "toggle_triggers": "표정 on/off 전환"}
-C_ACTIVE, C_BAR, C_DRIVER, C_BLOCK, C_PARAM = "#f0b429", "#5b8def", "#9b7fe6", "#9aa0a6", "#3fb47c"
+# 막대 색은 gui_theme의 이름으로: bar / bar_active / bar_driver / bar_block / bar_param
 
 
 class BarList(QWidget):
-    """이름 + 막대 목록. mode='prob'(0~1, 기준선) 또는 'param'(가운데 기준 ±)"""
+    """이름 + 막대 목록. mode='prob'(0~1, 기준선) 또는 'param'(가운데 기준 ±). 색은 테마 이름 (bar, bar_active …)"""
 
     def __init__(self, mode="prob"):
         super().__init__()
@@ -52,31 +53,31 @@ class BarList(QWidget):
         name_w, x0 = 130, 136
         bw = max(60, W - x0 - 70)
         if not self.rows:
-            p.setPen(QColor("#888")); p.drawText(8, 22, "(없음)")
+            p.setPen(theme.qc("faint")); p.drawText(8, 22, "(없음)")
         for i, r in enumerate(self.rows):
             y = 4 + i * 26
-            p.setPen(QColor("#333"))
+            p.setPen(theme.qc("strong"))
             p.drawText(4, y, name_w, 20, Qt.AlignVCenter | Qt.AlignLeft, r[0])
-            p.setPen(Qt.NoPen); p.setBrush(QColor("#ececef"))
+            p.setPen(Qt.NoPen); p.setBrush(theme.qc("track"))
             p.drawRoundedRect(x0, y + 3, bw, 14, 4, 4)
             if self.mode == "prob":
                 _, v, color, note = r
-                p.setBrush(QColor(color))
+                p.setBrush(theme.qc(color))
                 p.drawRoundedRect(x0, y + 3, int(bw * max(0, min(1, v))), 14, 4, 4)
                 if self.threshold is not None:
                     tx = x0 + int(bw * self.threshold)
-                    p.setPen(QColor("#d33")); p.drawLine(tx, y, tx, y + 20)
-                p.setPen(QColor("#444"))
+                    p.setPen(theme.qc("threshold")); p.drawLine(tx, y, tx, y + 20)
+                p.setPen(theme.qc("body"))
                 p.drawText(x0 + bw + 6, y, 64, 20, Qt.AlignVCenter, note or f"{v * 100:.0f}%")
             else:
                 _, v, lo, hi, dv = r
                 span = max(abs(hi - dv), abs(lo - dv), 1e-6)
                 mid = x0 + bw // 2
                 x = mid + int((v - dv) / span * bw / 2)
-                p.setBrush(QColor(C_PARAM))
+                p.setBrush(theme.qc("bar_param"))
                 p.drawRect(min(mid, x), y + 3, abs(x - mid), 14)
-                p.setPen(QColor("#999")); p.drawLine(mid, y + 1, mid, y + 19)
-                p.setPen(QColor("#444"))
+                p.setPen(theme.qc("bar_mid")); p.drawLine(mid, y + 1, mid, y + 19)
+                p.setPen(theme.qc("body"))
                 p.drawText(x0 + bw + 6, y, 64, 20, Qt.AlignVCenter, f"{v:+.1f}")
         p.end()
 
@@ -92,6 +93,7 @@ class MainWindow(QMainWindow):
         self.resize(1180, 800)
         self.bus = LogBus()
         self.bus.line.connect(self._append_log)
+        theme.notifier.changed.connect(self._theme_changed)
         core.set_log_handler(self.bus.line.emit)
         self.worker = None
         self.task = None
@@ -112,7 +114,7 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(root); v.setContentsMargins(10, 8, 10, 8)
         top = QHBoxLayout()
         title = QLabel("VTS Auto Expression"); f = title.font(); f.setPointSize(15); f.setBold(True); title.setFont(f)
-        ver = QLabel(f"v{core.APP_VERSION}"); ver.setStyleSheet("color:#999;")
+        ver = theme.set_tone(QLabel(f"v{core.APP_VERSION}"), "faint")
         self.lbl_info = QLabel(); self.lbl_info.setTextFormat(Qt.RichText)
         self.lbl_info.linkActivated.connect(self._chip_clicked)
         top.addWidget(title); top.addWidget(ver); top.addSpacing(16); top.addWidget(self.lbl_info); top.addStretch(1)
@@ -163,7 +165,7 @@ class MainWindow(QMainWindow):
         side = QVBoxLayout(); h.addLayout(side, 2)
         self.run_status = QLabel("멈춤"); f = self.run_status.font(); f.setPointSize(13); f.setBold(True)
         self.run_status.setFont(f); side.addWidget(self.run_status)
-        self.run_sub = QLabel(""); self.run_sub.setStyleSheet("color:#666;"); self.run_sub.setWordWrap(True)
+        self.run_sub = theme.set_tone(QLabel(""), "muted"); self.run_sub.setWordWrap(True)
         side.addWidget(self.run_sub)
         opts = QHBoxLayout()
         self.chk_dry = QCheckBox("VTS 제어 없이 테스트")
@@ -352,6 +354,14 @@ class MainWindow(QMainWindow):
         f.addRow(note("VTS 버튼이나 다른 플러그인으로 표정을 바꾸면, 이 시간 동안 같은 종류의 표정은 자동으로 켜지 않아요. "
                       "직접 켠 표정이 켜져 있는 동안은 계속 기다려요."))
         left.addWidget(g)
+        g = QGroupBox("화면"); f = QFormLayout(g)
+        self.cmb_theme = QComboBox()
+        for k, t in theme.MODES.items():
+            self.cmb_theme.addItem(t, k)
+        self.cmb_theme.currentIndexChanged.connect(self._theme_picked)
+        f.addRow("화면 테마", self.cmb_theme)
+        f.addRow(note("고르면 바로 바뀌고 저장돼요. 어두운 방송 화면에 맞추려면 [어둡게]를 골라 보세요."))
+        left.addWidget(g)
         left.addStretch(1)
 
         mid = QVBoxLayout(); h.addLayout(mid, 1)
@@ -403,6 +413,27 @@ class MainWindow(QMainWindow):
         right.addWidget(g, 1)
         self.adv.setVisible(False)
         return w
+
+    def _theme_picked(self, _i=None):
+        """화면 테마는 [저장] 없이 바로 적용하고 저장해요 (다른 설정은 건드리지 않아요)."""
+        mode = self.cmb_theme.currentData()
+        theme.apply(mode)
+        if not self.cfg or self.cfg.get("ui", {}).get("theme") == mode:
+            return
+        self.cfg.setdefault("ui", {})["theme"] = mode
+        try:
+            c = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))
+            c.setdefault("ui", {})["theme"] = mode
+            core.save_config(c)
+        except (OSError, ValueError) as e:
+            core.log(f"[경고] 화면 테마를 저장하지 못했어요: {e}")
+            return
+        self.txt_json.setPlainText(core.CONFIG_PATH.read_text(encoding="utf-8"))
+
+    def _theme_changed(self):
+        """테마가 바뀌면 서식 문구(색이 글자 안에 들어간 것)를 다시 만들어요."""
+        if self.cfg:
+            self._render_chips()
 
     def _adv_toggle(self, on):
         self.adv.setVisible(on)
@@ -492,6 +523,11 @@ class MainWindow(QMainWindow):
         self.dsp_min.setValue(d["min_active_sec"]); self.dsp_smooth.setValue(d["smoothing"])
         self.chk_manual.setChecked(bool(c["manual"]["enabled"])); self.dsp_manual.setValue(float(c["manual"]["hold_sec"]))
         self.chk_hk.setChecked(bool(c["hotkeys"].get("enabled", True)))
+        mode = c.get("ui", {}).get("theme", "system")
+        self.cmb_theme.blockSignals(True)
+        self.cmb_theme.setCurrentIndex(max(0, self.cmb_theme.findData(mode)))
+        self.cmb_theme.blockSignals(False)
+        theme.apply(mode)
         for a, e in self.txt_hk.items():
             e.set_combo(c["hotkeys"].get(a, ""))
         self._sens_from_numbers()
@@ -534,35 +570,35 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- 상태 표시
     def _model_status(self):
-        """(색, 문구) 학습 상태"""
+        """(색 이름, 문구) 학습 상태"""
         if not core.MODEL_PATH.exists():
-            return "#d33", "학습 안 됨"
+            return "bad", "학습 안 됨"
         try:
             b = core.load_model()
         except AppError:
-            return "#d98a00", "다시 학습 필요 (이전 버전 모델)"
+            return "warn", "다시 학습 필요 (이전 버전 모델)"
         labels = set(b["detectors"].labels)
         counts = core.sample_counts()
         want = {l for l in core.detected_labels(self.cfg) if counts.get(l, 0) > 0}
         newer = core.DATA_PATH.exists() and core.DATA_PATH.stat().st_mtime > core.MODEL_PATH.stat().st_mtime + 1
         if want != labels or newer:
-            return "#d98a00", "다시 학습 필요 (녹화·표정이 바뀌었어요)"
-        return "#2e9e5b", f"학습됨 · 표정 {len(labels)}개"
+            return "warn", "다시 학습 필요 (녹화·표정이 바뀌었어요)"
+        return "ok", f"학습됨 · 표정 {len(labels)}개"
 
     def _render_chips(self):
         st = self.vts_state
         if st is None:
-            vc, vt = "#999", "VTS 확인 중…"
+            vc, vt = "faint", "VTS 확인 중…"
         elif st.get("ok"):
-            vc, vt = "#2e9e5b", f"VTS 연결됨{' · ' + st['version'] if st.get('version') else ''}"
+            vc, vt = "ok", f"VTS 연결됨{' · ' + st['version'] if st.get('version') else ''}"
         else:
-            vc, vt = "#d33", "VTS 꺼짐"
-        mc, mt = getattr(self, "model_chip", ("#999", ""))
+            vc, vt = "bad", "VTS 꺼짐"
+        mc, mt = getattr(self, "model_chip", ("faint", ""))
         src = SOURCE_LABELS.get(core.SOURCE, core.SOURCE)
-        chip = lambda c, t, href: (f"<a href='{href}' style='color:#333; text-decoration:none'>"
-                                  f"<span style='color:{c}; font-size:14px'>●</span> {t}</a>")
+        chip = lambda c, t, href: (f"<a href='{href}' style='color:{theme.c('strong')}; text-decoration:none'>"
+                                  f"<span style='color:{theme.c(c)}; font-size:14px'>●</span> {t}</a>")
         self.lbl_info.setText("&nbsp;&nbsp;&nbsp;".join([chip(vc, vt, "vts"), chip(mc, mt, "model"),
-                                                          f"<span style='color:#888'>입력: {src}</span>"]))
+                                                          theme.span(f"입력: {src}", "faint")]))
         self.lbl_info.setToolTip(f"데이터 위치: {core.SRC_DIR}\n클릭하면 자세한 안내를 볼 수 있어요.")
 
     def _on_vts_status(self, st):
@@ -671,7 +707,7 @@ class MainWindow(QMainWindow):
             b.setEnabled(False)
         for c in (self.chk_dry, self.chk_params, self.chk_log):
             c.setEnabled(True)
-        self.run_status.setText("멈춤"); self.run_status.setStyleSheet("")
+        self.run_status.setText("멈춤"); theme.set_tone(self.run_status, "")
         self.btn_stream.setText("● 방송 녹화 시작")
         self.btn_stream_mark.setEnabled(False); self.btn_stream.setEnabled(True); self.b_mode_expr.setEnabled(True)
         self.run_preview.clear_image(); self.rec_preview.clear_image()
@@ -696,16 +732,16 @@ class MainWindow(QMainWindow):
     def on_live(self, s):
         blocked = s["blocked"]
         if s["paused"]:
-            st, col = "⏸ 일시정지", "#d98a00"
+            st, col = "⏸ 일시정지", "warn"
         elif not s["triggers_on"]:
-            st, col = "파라미터만", "#3fb47c"
+            st, col = "파라미터만", "ok"
         elif s["active"]:
-            st, col = "켜짐: " + ", ".join(s["active"]), "#2d6cdf"
+            st, col = "켜짐: " + ", ".join(s["active"]), "accent"
         elif blocked:
-            st, col = "✋ 수동 조작 양보 중", "#d98a00"
+            st, col = "✋ 수동 조작 양보 중", "warn"
         else:
-            st, col = "대기 중", "#2d6cdf"
-        self.run_status.setText(st); self.run_status.setStyleSheet(f"color:{col};")
+            st, col = "대기 중", "accent"
+        self.run_status.setText(st); theme.set_tone(self.run_status, col)
         sub = [f"{s['fps']:.0f} fps"]
         if blocked:
             sub.append("✋ 수동 조작 양보: " + ", ".join(f"{g} {t:.0f}초" for g, t in blocked.items()))
@@ -715,20 +751,20 @@ class MainWindow(QMainWindow):
             sub.append("얼굴 없음")
         self.run_sub.setText("   ·   ".join(sub))
         badge = "MANUAL" if blocked else ("REC" if s["logging"] else "")
-        self.run_preview.show_image(s["image"], badge, "#d98a00" if blocked else "#e04848")
+        self.run_preview.show_image(s["image"], badge, "warn" if blocked else "rec")
         rows = []
         bgroups = {g for g in blocked}
         for g, members in s["groups"].items():
             for l in members:
                 p = s["trigger_probs"][l]
                 if g in bgroups:
-                    rows.append((f"{l}  [{g}]", p, C_BLOCK, "양보 중"))
+                    rows.append((f"{l}  [{g}]", p, "bar_block", "양보 중"))
                 else:
-                    rows.append((f"{l}  [{g}]", p, C_ACTIVE if l in s["active"] else C_BAR, None))
+                    rows.append((f"{l}  [{g}]", p, "bar_active" if l in s["active"] else "bar", None))
         shown = {l for m in s["groups"].values() for l in m}
         for l, p in s["probs"].items():
             if l not in shown:
-                rows.append((f"{l}  [입력]", p, C_DRIVER, None))
+                rows.append((f"{l}  [입력]", p, "bar_driver", None))
         self.bars_prob.set_rows(rows, s["on_threshold"])
         self.bars_param.set_rows([(k, v, *s["pranges"][k]) for k, v in s["values"].items()])
 
@@ -779,7 +815,7 @@ class MainWindow(QMainWindow):
                 it.setTextAlignment(Qt.AlignCenter)
                 if v is not None:
                     ok = v >= 0.9 if good_high else v <= 0.05
-                    it.setBackground(QColor("#e3f4e8" if ok else "#fde7e5"))
+                    it.setBackground(theme.qc("ok_bg" if ok else "bad_bg"))
                 self.tbl_eval.setItem(r, j, it)
 
     def _checked_sessions(self):
@@ -841,6 +877,7 @@ class MainWindow(QMainWindow):
             self.error("꺼지는 기준은 켜지는 기준보다 낮아야 해요."); return
         c["manual"]["enabled"], c["manual"]["hold_sec"] = self.chk_manual.isChecked(), self.dsp_manual.value()
         c["hotkeys"]["enabled"] = self.chk_hk.isChecked()
+        c.setdefault("ui", {})["theme"] = self.cmb_theme.currentData()
         combos = {}
         for a, e in self.txt_hk.items():
             t = e.combo.strip()

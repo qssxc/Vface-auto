@@ -37,12 +37,13 @@ DEFAULT_CONFIG = {
                 "toggle_triggers": "<ctrl>+<alt>+<shift>+t"},
     "motions": [],
     "setup_done": False,
+    "ui": {"theme": "system"},          # 화면 테마: system(윈도우 설정 따르기) / light / dark
     "stream": {"thumb_fps": 5, "thumb_width": 160},
     "mine": {"episode_on": 0.3, "episode_keep": 0.15, "min_frames": 8, "max_gap": 10,
              "max_per_label": 40, "novel_min_frames": 15, "novelty_percentile": 99, "novelty_scale": 1.0,
              "min_cluster_size": 3, "max_clusters": 12},
 }
-SECTIONS = ("input", "vts", "detection", "train", "manual", "hotkeys", "stream", "mine")
+SECTIONS = ("input", "vts", "detection", "train", "manual", "hotkeys", "stream", "mine", "ui")
 
 
 # ----------------------------------------------------------------------------

@@ -6,6 +6,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy
 
 from vts_core import AppError
+import gui_theme as theme
 
 
 # ----------------------------------------------------------------------------
@@ -112,11 +113,11 @@ class Preview(QLabel):
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumSize(360, 270)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setStyleSheet("background:#1e1e22; color:#888; border-radius:8px;")
+        self.setObjectName("preview")       # 색은 gui_theme QSS
         self._pix = None
         self.badge = ""
 
-    def show_image(self, img, badge="", badge_color="#e04848"):
+    def show_image(self, img, badge="", badge_color="rec"):
         self._pix = to_pixmap(img)
         self.badge, self.badge_color = badge, badge_color
         self._redraw()
@@ -139,7 +140,7 @@ class Preview(QLabel):
             p.setRenderHint(QPainter.Antialiasing)
             f = p.font(); f.setBold(True); f.setPointSize(11); p.setFont(f)
             tw = p.fontMetrics().horizontalAdvance(self.badge) + 20
-            p.setBrush(QColor(self.badge_color)); p.setPen(Qt.NoPen)
+            p.setBrush(theme.qc(self.badge_color)); p.setPen(Qt.NoPen)
             p.drawRoundedRect(10, 10, tw, 28, 6, 6)
             p.setPen(QColor("white")); p.drawText(20, 30, self.badge)
             p.end()
@@ -147,11 +148,11 @@ class Preview(QLabel):
 
 
 def hline():
-    f = QFrame(); f.setFrameShape(QFrame.HLine); f.setStyleSheet("color:#ddd"); return f
+    f = QFrame(); f.setObjectName("hline"); f.setFrameShape(QFrame.HLine); return f
 
 
-def note(text):
-    l = QLabel(text); l.setWordWrap(True); l.setStyleSheet("color:#666;"); return l
+def note(text, tone="muted"):
+    l = QLabel(text); l.setWordWrap(True); return theme.set_tone(l, tone)
 
 
 
@@ -188,13 +189,13 @@ class KeyCaptureEdit(QLineEdit):
         self.capturing = True
         self.setText("")
         self.setPlaceholderText("키 조합을 누르세요… (Esc: 취소, Backspace: 지우기)")
-        self.setStyleSheet("background:#eef4ff;")
+        theme.set_flag(self, "capturing", True)
         super().focusInEvent(e)
 
     def focusOutEvent(self, e):
         self.capturing = False
         self.setPlaceholderText("클릭한 뒤 키 조합을 누르세요")
-        self.setStyleSheet("")
+        theme.set_flag(self, "capturing", False)
         self.setText(pretty_combo(self.combo))
         super().focusOutEvent(e)
 

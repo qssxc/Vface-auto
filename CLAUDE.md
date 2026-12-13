@@ -18,6 +18,7 @@ vts_auto_gui.py   GUI (PySide6, exe: VTSAutoExpression.exe)
 wizard.py         처음 설정 마법사 (연결 → 입력 방식 → 표정 고르기 → 녹화 → 학습)
 editor.py         표정·움직임 탭
 gui_common.py     작업 스레드, 스레드 등록부(종료 시 정리), 쉬운 오류 문구(FRIENDLY), 단축키 입력칸
+gui_theme.py      화면 색·스타일 (밝게/어둡게/윈도우 설정 따르기, config의 ui.theme). GUI 색은 여기에만 적어요
 vts_auto_expr.py  CLI (exe: vts_auto_cli.exe): record/train/run/stream-record/mine/list/selftest/gui
 vts_core.py       코어 입구(80줄). vface의 모든 것을 다시 내보냄. 바뀌는 값(SOURCE, *_PATH, SOURCE_FACTORY)은
                   _Core 모듈 클래스가 vface.paths / vface.inputs로 읽기·쓰기를 넘겨요
@@ -30,6 +31,8 @@ packaging/        vts_auto.spec (PyInstaller onedir, GUI+CLI), build_windows.bat
 tests/            가짜 입력 + 가짜 VTS 서버(mock_vts.py)로 돌리는 테스트 (tests/README.md에 순서)
 ```
 **규칙:** vface 안에서는 바뀌는 값을 `from .paths import SOURCE`처럼 복사해 오지 말고 `paths.SOURCE`로 읽어요.
+**규칙:** GUI에서 색을 `"#2e9e5b"`나 `setStyleSheet`로 직접 쓰지 말고 `gui_theme`의 이름을 써요
+(`set_tone(label, "muted")`, `theme.c("ok")`, `theme.span(글, "warn")`). test_theme이 검사해요.
 
 ## 핵심 설계
 - 입력: `vts`(VTS 기본 입력 약 18개, 기본값) / `vbridger`(VTS 커스텀 입력으로 들어온 VBridger 출력) /
