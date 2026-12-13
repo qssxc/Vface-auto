@@ -31,8 +31,8 @@ packaging/        vts_auto.spec (PyInstaller onedir, GUI+CLI), build_windows.bat
 tests/            가짜 입력 + 가짜 VTS 서버(mock_vts.py)로 돌리는 테스트 (tests/README.md에 순서)
 ```
 **규칙:** vface 안에서는 바뀌는 값을 `from .paths import SOURCE`처럼 복사해 오지 말고 `paths.SOURCE`로 읽어요.
-**규칙:** GUI에서 색을 `"#2e9e5b"`나 `setStyleSheet`로 직접 쓰지 말고 `gui_theme`의 이름을 써요
-(`set_tone(label, "muted")`, `theme.c("ok")`, `theme.span(글, "warn")`). test_theme이 검사해요.
+**규칙:** 화면(GUI)을 바꿀 때는 먼저 **[DESIGN.md](DESIGN.md)** 를 읽어요 (색·테마, 문구, 구성 요소, UI 업데이트 계획).
+GUI에서 색을 `"#2e9e5b"`나 `setStyleSheet`로 직접 쓰지 말고 `gui_theme`의 이름을 써요. test_theme이 검사해요.
 
 ## 핵심 설계
 - 입력: `vts`(VTS 기본 입력 약 18개, 기본값) / `vbridger`(VTS 커스텀 입력으로 들어온 VBridger 출력) /
