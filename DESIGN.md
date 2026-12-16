@@ -80,6 +80,9 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | `QGroupBox("…")` | 메인 창 | 설정 탭·학습 탭의 묶음 |
 | 강조 버튼 `setProperty("primary", True)` | 어디서나 | 한 화면에 하나만: 가장 권하는 다음 행동 |
 | 상태 칩 (`_render_chips`) | 메인 창 위 | VTS 연결, 학습 상태, 입력. 누르면 자세한 안내 |
+| 다음 할 일 줄 (`_data_step` → `_render_next`) | 메인 창 위 (`nextbar`) | 지금 할 일 하나 + 바로 가는 링크. 순서: 실행 중 → VTS 꺼짐(학습 빼고) → 표정 없음 → 녹화 부족 → 학습 필요 → 준비됨 |
+| `Segments(guard)` | gui_common | 탭 안의 작은 탭 (녹화·학습, 방송 녹화·후보). guard가 False면 못 옮겨요 |
+| 로그 줄 (`show_log`) | 메인 창 아래 | 평소에는 마지막 한 줄만. [로그 보기 ▴]로 펼치고, `[오류]` 로그나 오류 알림 때 자동으로 펼쳐요 |
 | `BarList` | 실행 탭 | 표정 확률(빨간 선 = 켜지는 기준), 파라미터 값 |
 | `Preview` + 배지 | 실행·녹화 | 카메라 화면. 배지: REC(rec), MANUAL(warn), NO FACE(faint) |
 | `MotionCard` | 표정·움직임 탭 | 꼬리·귀 움직임 하나 (objectName `mcard`) |
@@ -89,10 +92,14 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 - 오래 걸리는 일(학습, 후보 찾기, 연결)은 `TaskWorker`로 돌리고, 도는 동안 버튼을 끄고 진행 중이라는 문구를 보여 줘요.
 
 ## 5. 배치와 동작
-- **탭 순서 (2단계에서 바꿀 예정):** 표정·움직임 → 녹화·학습 → ▶ 실행 → 방송 후보 → 설정.
-  지금은 ▶ 실행 → 표정·움직임 → ● 녹화 → 학습 → 방송 후보 → 설정이에요.
+- **탭 순서:** ① 표정·움직임 → ② 녹화·학습([① 표정 녹화] [② 학습]) → ③ ▶ 실행 → 방송 녹화·후보([● 방송 녹화] [후보 찾기]) → 설정.
+  쓰는 순서대로 번호를 붙였어요. 방송 탭과 설정은 필요할 때만 쓰는 곳이라 번호가 없어요.
+- **켤 때 열리는 탭 (`start_tab`):** 다음 할 일이 있는 탭(표정 없음 → ①, 녹화 부족 → ②의 표정 녹화, 학습 필요 → ②의 학습).
+  준비가 다 됐으면 ③ 실행 탭이에요.
+- 탭이나 작은 탭을 옮길 때는 번호(`setCurrentIndex(0)`)가 아니라 위젯(`setCurrentWidget(self.tab_run)`, `show_train()`)으로 옮겨요.
 - **테스트가 위젯 속성 이름으로 찾아요.** `w.tabs`, `w.tab_rec`, `w.tab_mine`, `w.tab_settings`, `w.editor`, `w.chk_dry`, `w.chk_log`,
   `w.sld_sens`, `w.logbox`, `w.lbl_info`, `w.run_status`, `w.btn_adv` 같은 이름이에요. 탭 위치는 바꿔도 되지만 이름은 지켜요.
+  (`w.tab_train`은 이제 녹화·학습 탭 안의 [② 학습] 화면, `w.tab_mine`은 방송 녹화·후보 탭 전체예요. `w.rec_seg`, `w.stream_seg`가 작은 탭이에요.)
 - **저장:** 화면 테마는 고르면 바로 저장돼요. 표정·움직임 탭과 설정 탭은 [저장] 버튼으로 저장해요.
   표정·움직임 탭은 저장하지 않고 떠나면 물어봐요. 앞으로 설정 탭도 바로 저장하는 쪽으로 맞출 예정이에요 (4단계).
 - **녹화나 실행 중에는** 다른 일을 막고, 무엇을 먼저 멈추면 되는지 알려 줘요 (`MainWindow.busy`).
@@ -102,7 +109,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | 테마 기반: `gui_theme.py`, 직접 적은 색 정리, 밝게/어둡게/윈도우 설정 따르기 | ✓ 완료 |
-| 2 | 메인 창 구조: 탭 순서 변경, 녹화·학습 합치기, 로그 창 접기(오류 때 펼침), 상태 칩 → "다음에 할 일" 안내 | 할 일 |
+| 2 | 메인 창 구조: 탭 순서 변경, 녹화·학습 합치기, 방송 녹화를 방송 후보와 합치기, 로그 창 접기(오류 때 펼침), "다음 할 일" 안내 줄 (0.9.8-beta) | ✓ 완료 |
 | 3 | 방송용 작은 창: 항상 위 미니 창, 트레이(시작·멈춤), 실행 옵션 정리 | 할 일 |
 | 4 | 문구·결과: 학습 결과를 "좋아요 / 괜찮아요 / 더 녹화해 주세요"로, 저장 방식 통일, 빈 화면 안내 | 할 일 |
 | 5 | (선택) 방송 후보: 다운로드 폴더의 review.json 자동 찾기 | 할 일 |
@@ -112,8 +119,8 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 
 ## 7. 확인 방법
 - 화면을 바꾸면 이 테스트를 돌려요: `test_gui`, `test_wizard`, `test_wizard_main`, `test_editor`, `test_status`, `test_shutdown`,
-  `test_early_log`, `test_theme` (순서는 tests/README.md).
+  `test_early_log`, `test_theme`, `test_layout` (순서는 tests/README.md).
 - 새 파일을 GUI에 추가하면 `tests/test_shutdown.py`의 복사 목록에도 넣어요.
-- 스크린샷을 밝게와 어둡게로 둘 다 확인해요. `test_theme`이 `임시폴더/app_theme/theme_*.png`에 저장해요.
+- 스크린샷을 밝게와 어둡게로 둘 다 확인해요. `test_theme`이 `임시폴더/app_theme/theme_*.png`에, `test_layout`이 `임시폴더/app_layout/layout_*.png`에 저장해요.
 - offscreen 화면에는 한글 글꼴이 없어서 글자가 네모로 보여요. 글자 잘림과 줄바꿈은 실제 윈도우에서 확인하거나,
   CI(build-windows) GUI 스모크 스크린샷으로 확인해요.

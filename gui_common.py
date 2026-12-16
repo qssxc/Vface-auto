@@ -3,7 +3,7 @@ import traceback
 
 from PySide6.QtCore import QObject, QThread, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
 
 from vts_core import AppError
 import gui_theme as theme
@@ -145,6 +145,44 @@ class Preview(QLabel):
             p.setPen(QColor("white")); p.drawText(20, 30, self.badge)
             p.end()
         self.setPixmap(pm)
+
+
+class Segments(QWidget):
+    """탭 안의 작은 탭: 위에 버튼 줄, 아래에 화면 하나씩.
+    guard(지금 번호, 갈 번호)가 False를 돌려주면 옮기지 않아요 (예: 녹화 중)."""
+    changed = Signal(int)
+
+    def __init__(self, guard=None):
+        super().__init__()
+        self.guard = guard
+        v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0)
+        self.bar = QHBoxLayout(); v.addLayout(self.bar)
+        self.bar.addStretch(1)
+        self.stack = QStackedWidget(); v.addWidget(self.stack, 1)
+        self.buttons = []
+
+    def add(self, title, widget):
+        i = len(self.buttons)
+        b = QPushButton(title); b.setCheckable(True); b.setMinimumHeight(32); b.setChecked(i == 0)
+        b.clicked.connect(lambda _=False, k=i: self.set_current(k))
+        self.bar.insertWidget(i, b)
+        self.buttons.append(b)
+        self.stack.addWidget(widget)
+        return i
+
+    def current(self):
+        return self.stack.currentIndex()
+
+    def set_current(self, i):
+        cur = self.current()
+        if i != cur and self.guard is not None and not self.guard(cur, i):
+            i = cur
+        for k, b in enumerate(self.buttons):
+            b.setChecked(k == i)
+        if i != cur:
+            self.stack.setCurrentIndex(i)
+            self.changed.emit(i)
+        return i == self.current()
 
 
 def hline():

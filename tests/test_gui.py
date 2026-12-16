@@ -38,7 +38,7 @@ def wait_until(t):
         app.processEvents(); time.sleep(0.01)
 
 # 1) 실행 탭: 시작 → 웃음 → 사용자 수동 조작
-w.tabs.setCurrentIndex(0)
+w.tabs.setCurrentWidget(w.tab_run)
 w.chk_log.setChecked(True)
 w.toggle_run()
 wait_until(4.0); shot("run_active")

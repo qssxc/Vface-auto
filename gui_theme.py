@@ -123,6 +123,7 @@ def stylesheet():
 QFrame#card {{ background: {c("card")}; border: 1px solid {c("card_border")}; border-radius: 10px; }}
 QFrame#card[soft="true"] {{ background: {c("card_soft")}; }}
 QFrame#mcard {{ background: {c("card")}; border: 1px solid {c("card_border")}; border-radius: 10px; }}
+QFrame#nextbar {{ background: {c("card")}; border: 1px solid {c("card_border")}; border-radius: 8px; }}
 QFrame#hline {{ color: {c("line")}; background: {c("line")}; border: none; max-height: 1px; }}
 QLabel#preview {{ background: {c("preview")}; color: {c("preview_text")}; border-radius: 8px; }}
 QLineEdit[invalid="true"] {{ background: {c("bad_bg")}; }}
