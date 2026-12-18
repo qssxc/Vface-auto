@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 
 import gui_theme as theme
 import vts_core as core
-from gui_common import Preview, SessionWorker, TaskWorker, pretty_combo
+from gui_common import Preview, SessionWorker, TaskWorker, judge_row, pretty_combo
 
 TALK_TEXT = ("“안녕하세요, 오늘 방송에 와 주셔서 고마워요. 채팅 하나하나 다 읽고 있어요. "
              "오늘은 어떤 게임을 해 볼까요? 다들 저녁은 맛있게 먹었나요?”")
@@ -630,24 +630,13 @@ class TrainPage(Page):
         rows = {r["label"]: r for r in res["rows"]}
         weak = []
         for lab in res["labels"]:
-            r = rows.get(lab)
+            j = judge_row(rows.get(lab))
             line = QHBoxLayout()
-            if r is None:
-                icon, msg, col = "✓", "학습했어요 (검증할 데이터가 부족해서 점수는 없어요)", "ok"
-            else:
-                rec = r["recall"] or 0
-                fp = max(r["fp_talking"] or 0, r["fp_other"] or 0)
-                if rec >= 0.9 and fp <= 0.05:
-                    icon, msg, col = "✓", "잘 구분돼요", "ok"
-                elif rec < 0.9:
-                    icon, msg, col = "!", f"이 표정을 놓칠 때가 있어요 (잡아낸 비율 {rec * 100:.0f}%). 조금 더 또렷하게 지어서 더 녹화해 보세요.", "warn"
-                    weak.append(lab)
-                else:
-                    icon, msg, col = "!", f"다른 얼굴을 이 표정으로 착각할 때가 있어요 ({fp * 100:.0f}%). 평소 얼굴과 더 다르게 지어서 다시 녹화해 보세요.", "warn"
-                    weak.append(lab)
-            lb = para(f"<span style='color:{theme.c(col)}; font-size:15px'><b>{icon}</b></span> &nbsp;<b>{lab}</b> — {msg}")
+            lb = para(f"<span style='color:{theme.c(j['tone'])}; font-size:15px'><b>{j['icon']} {j['word']}</b></span>"
+                      f" &nbsp;<b>{lab}</b> — {j['advice']}")
             line.addWidget(lb, 1)
-            if icon == "!":
+            if j["level"] in ("fair", "weak"):
+                weak.append(lab)
                 b = QPushButton("더 녹화하기")
                 b.clicked.connect(lambda _=False, n=lab: self.wiz.goto_record(n))
                 line.addWidget(b)

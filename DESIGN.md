@@ -87,6 +87,8 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | `Preview` + 배지 | 실행·녹화 | 카메라 화면. 배지: REC(rec), MANUAL(warn), NO FACE(faint) |
 | `MotionCard` | 표정·움직임 탭 | 꼬리·귀 움직임 하나 (objectName `mcard`) |
 | `KeyCaptureEdit` | 설정 탭 | 단축키 입력 |
+| 학습 판정 `judge_row(row)` | gui_common | 검증 결과 한 줄 → 좋아요(✓, ok) / 괜찮아요(!, warn) / 더 녹화해 주세요(✗, bad) / 점수 없음. 마법사와 메인 창이 같이 써요. 기준은 `GOOD`(잡아냄 90%↑, 잘못 켜짐 5%↓), `FAIR`(75%↑, 12%↓) |
+| 빈 화면 안내 | 실행 탭 `lbl_run_hint`, 학습 화면 `lbl_train_head/sub`, 방송 후보 `lbl_mine_empty`, `BarList.empty_text` | 비어 있으면 "(없음)" 대신 무엇을 하면 되는지 + 바로 가는 링크 (`_next_clicked`의 키: editor/record/train/run/vts) |
 
 - 큰 행동 버튼은 높이 34~44px(`setMinimumHeight`)로 맞춰요. 보조 버튼은 기본 높이를 써요.
 - 오래 걸리는 일(학습, 후보 찾기, 연결)은 `TaskWorker`로 돌리고, 도는 동안 버튼을 끄고 진행 중이라는 문구를 보여 줘요.
@@ -100,8 +102,11 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 - **테스트가 위젯 속성 이름으로 찾아요.** `w.tabs`, `w.tab_rec`, `w.tab_mine`, `w.tab_settings`, `w.editor`, `w.chk_dry`, `w.chk_log`,
   `w.sld_sens`, `w.logbox`, `w.lbl_info`, `w.run_status`, `w.btn_adv` 같은 이름이에요. 탭 위치는 바꿔도 되지만 이름은 지켜요.
   (`w.tab_train`은 이제 녹화·학습 탭 안의 [② 학습] 화면, `w.tab_mine`은 방송 녹화·후보 탭 전체예요. `w.rec_seg`, `w.stream_seg`가 작은 탭이에요.)
-- **저장:** 화면 테마는 고르면 바로 저장돼요. 표정·움직임 탭과 설정 탭은 [저장] 버튼으로 저장해요.
-  표정·움직임 탭은 저장하지 않고 떠나면 물어봐요. 앞으로 설정 탭도 바로 저장하는 쪽으로 맞출 예정이에요 (4단계).
+- **저장:** 설정 탭(화면 테마 포함)은 **바꾸면 바로 저장**해요 (0.5초 기다렸다가 한 번, `_settings_changed` → `save_settings`).
+  - 값을 화면에 채우는 동안(`reload_config`)은 저장하지 않아요 (`_settings_loading`).
+  - 실행·녹화·학습 중에는 미뤘다가 멈추면 저장해요 (`_settings_blocked`, `_flush_settings`). 입력 방식이 바뀌면 데이터 폴더가 바뀌기 때문이에요.
+  - 잘못된 값은 알림창 대신 탭 안의 `lbl_settings_state`에 빨간 글자로 알려요.
+  - 표정·움직임 탭은 여러 칸을 같이 고치는 편집이라 [저장] 버튼을 그대로 두고, 저장하지 않고 떠나면 물어봐요. config.json 직접 편집도 [검사 후 저장]이에요.
 - **녹화나 실행 중에는** 다른 일을 막고, 무엇을 먼저 멈추면 되는지 알려 줘요 (`MainWindow.busy`).
 - 창 기본 크기는 1180×800이에요. 더 작은 화면에서도 잘리지 않는지 확인해요.
 
@@ -111,7 +116,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | 1 | 테마 기반: `gui_theme.py`, 직접 적은 색 정리, 밝게/어둡게/윈도우 설정 따르기 | ✓ 완료 |
 | 2 | 메인 창 구조: 탭 순서 변경, 녹화·학습 합치기, 방송 녹화를 방송 후보와 합치기, 로그 창 접기(오류 때 펼침), "다음 할 일" 안내 줄 (0.9.8-beta) | ✓ 완료 |
 | 3 | 방송용 작은 창: 항상 위 미니 창, 트레이(시작·멈춤), 실행 옵션 정리 | 할 일 |
-| 4 | 문구·결과: 학습 결과를 "좋아요 / 괜찮아요 / 더 녹화해 주세요"로, 저장 방식 통일, 빈 화면 안내 | 할 일 |
+| 4 | 문구·결과: 학습 결과를 "좋아요 / 괜찮아요 / 더 녹화해 주세요"로, 설정 바로 저장, 빈 화면 안내 (0.9.9-beta) | ✓ 완료 |
 | 5 | (선택) 방송 후보: 다운로드 폴더의 review.json 자동 찾기 | 할 일 |
 
 - 단계마다 PR 하나로 나눠요. 화면이 눈에 띄게 바뀌는 단계(2단계부터)에서는 버전(`vface/paths.py`의 APP_VERSION)과 README 변경 기록을 같이 올려요.
@@ -119,7 +124,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 
 ## 7. 확인 방법
 - 화면을 바꾸면 이 테스트를 돌려요: `test_gui`, `test_wizard`, `test_wizard_main`, `test_editor`, `test_status`, `test_shutdown`,
-  `test_early_log`, `test_theme`, `test_layout` (순서는 tests/README.md).
+  `test_early_log`, `test_theme`, `test_layout`, `test_friendly` (순서는 tests/README.md).
 - 새 파일을 GUI에 추가하면 `tests/test_shutdown.py`의 복사 목록에도 넣어요.
 - 스크린샷을 밝게와 어둡게로 둘 다 확인해요. `test_theme`이 `임시폴더/app_theme/theme_*.png`에, `test_layout`이 `임시폴더/app_layout/layout_*.png`에 저장해요.
 - offscreen 화면에는 한글 글꼴이 없어서 글자가 네모로 보여요. 글자 잘림과 줄바꿈은 실제 윈도우에서 확인하거나,

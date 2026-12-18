@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QFont, QImage, QPainter, QPi
 from PySide6.QtWidgets import (
     QApplication, QMenu, QToolButton, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
     QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy, QSlider, QSpinBox, QSplitter, QStackedWidget, QTableWidget,
+    QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox, QSplitter, QStackedWidget, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -24,7 +24,7 @@ import gui_theme as theme
 import vts_core as core
 from vts_core import AppError
 from gui_common import (LogBus, Preview, Segments, SessionWorker, StatusWatcher, TaskWorker, friendly_error, hline,
-                        note, pretty_combo, to_pixmap)
+                        judge_row, note, pretty_combo, to_pixmap)
 
 SOURCE_LABELS = {"vts": "VTube Studio 트래킹", "vbridger": "VBridger", "webcam": "웹캠 (MediaPipe)"}
 ACTION_LABELS = {"pause": "일시정지", "mark": "표시", "release_all": "모두 끄기", "toggle_triggers": "표정 on/off 전환"}
@@ -39,6 +39,7 @@ class BarList(QWidget):
         self.mode = mode
         self.rows = []  # (name, value, color, note) / param: (name, value, lo, hi, dv)
         self.threshold = None
+        self.empty_text = "(없음)"
         self.setMinimumHeight(40)
 
     def set_rows(self, rows, threshold=None):
@@ -53,7 +54,7 @@ class BarList(QWidget):
         name_w, x0 = 130, 136
         bw = max(60, W - x0 - 70)
         if not self.rows:
-            p.setPen(theme.qc("faint")); p.drawText(8, 22, "(없음)")
+            p.setPen(theme.qc("faint")); p.drawText(8, 22, self.empty_text)
         for i, r in enumerate(self.rows):
             y = 4 + i * 26
             p.setPen(theme.qc("strong"))
@@ -204,11 +205,16 @@ class MainWindow(QMainWindow):
             row.addWidget(b, 1); self.run_cmd_btns.append(b)
         side.addLayout(row)
         self.lbl_hotkeys = note(""); side.addWidget(self.lbl_hotkeys)
+        self.lbl_run_hint = note("", "warn"); self.lbl_run_hint.setTextFormat(Qt.RichText)
+        self.lbl_run_hint.linkActivated.connect(self._next_clicked)
+        side.addWidget(self.lbl_run_hint)
         side.addWidget(hline())
         side.addWidget(QLabel("<b>표정</b>  (빨간 선 = 켜지는 기준)"))
         self.bars_prob = BarList("prob"); side.addWidget(self.bars_prob)
+        self.bars_prob.empty_text = "[▶ 시작]을 누르면 표정마다 막대가 움직여요"
         side.addWidget(QLabel("<b>파라미터</b>  (꼬리·귀 등)"))
         self.bars_param = BarList("param"); side.addWidget(self.bars_param)
+        self.bars_param.empty_text = "꼬리·귀 움직임은 [① 표정·움직임] 탭에서 추가해요"
         side.addStretch(1)
         return w
 
@@ -290,6 +296,7 @@ class MainWindow(QMainWindow):
         self.btn_rec_on.setText("입력 끄기" if on else "입력 켜기")
         if not on:
             self.rec_page.preview.clear_image("[입력 켜기]를 누르면 시작해요")
+            QTimer.singleShot(0, self._flush_settings)
 
     def _rec_train(self):
         if self.rec_running():
@@ -299,31 +306,125 @@ class MainWindow(QMainWindow):
         self.train()
 
     def _tab_train(self):
+        """② 학습: 결과는 표정마다 쉬운 판정으로, 숫자 표는 [자세히 보기] 안에"""
         w = QWidget(); v = QVBoxLayout(w)
         r = QHBoxLayout()
         self.btn_train = QPushButton("학습 시작"); self.btn_train.setMinimumHeight(34); self.btn_train.clicked.connect(self.train)
         self.btn_train.setProperty("primary", True)
-        r.addWidget(self.btn_train); r.addWidget(note("녹화 데이터로 표정별 감지 모델을 만들어요. 데이터를 추가한 뒤에는 다시 학습하세요.")); r.addStretch(1)
+        r.addWidget(self.btn_train); r.addWidget(note("녹화 데이터로 표정별 감지 모델을 만들어요. 녹화를 더 했다면 다시 학습하세요.")); r.addStretch(1)
         v.addLayout(r)
-        h = QHBoxLayout(); v.addLayout(h, 1)
+        self.lbl_train_head = QLabel(); f = self.lbl_train_head.font(); f.setPointSize(13); f.setBold(True)
+        self.lbl_train_head.setFont(f); self.lbl_train_head.setWordWrap(True)
+        self.lbl_train_sub = note(""); self.lbl_train_sub.setTextFormat(Qt.RichText)
+        self.lbl_train_sub.linkActivated.connect(self._next_clicked)
+        v.addWidget(self.lbl_train_head); v.addWidget(self.lbl_train_sub)
+        # 표정별 결과
+        self.train_list = QWidget(); self.train_rows = QVBoxLayout(self.train_list)
+        self.train_rows.setContentsMargins(0, 4, 0, 4); self.train_rows.addStretch(1)
+        sc = QScrollArea(); sc.setWidgetResizable(True); sc.setFrameShape(QFrame.NoFrame); sc.setWidget(self.train_list)
+        v.addWidget(sc, 1)
+        self.btn_train_detail = QPushButton("숫자로 자세히 보기 ▸"); self.btn_train_detail.setCheckable(True)
+        self.btn_train_detail.toggled.connect(self._train_detail)
+        dr = QHBoxLayout(); dr.addWidget(self.btn_train_detail); dr.addStretch(1); v.addLayout(dr)
+        self.train_detail = QWidget(); h = QHBoxLayout(self.train_detail); h.setContentsMargins(0, 0, 0, 0)
+        v.addWidget(self.train_detail, 1)
         g1 = QGroupBox("녹화된 데이터"); l1 = QVBoxLayout(g1)
         self.tbl_counts = QTableWidget(0, 2); self.tbl_counts.setHorizontalHeaderLabels(["표정", "프레임 수"])
         self.tbl_counts.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch); self.tbl_counts.verticalHeader().hide()
         l1.addWidget(self.tbl_counts); h.addWidget(g1, 1)
         g2 = QGroupBox("검증 결과 (학습에 안 쓴 구간으로 평가)"); l2 = QVBoxLayout(g2)
         self.tbl_eval = QTableWidget(0, 5)
-        self.tbl_eval.setHorizontalHeaderLabels(["표정", "잡아냄", "말하며 잡아냄", "talking 오발동", "기타 오발동"])
+        self.tbl_eval.setHorizontalHeaderLabels(["표정", "잡아냄", "말하며 잡아냄", "말할 때 잘못 켜짐", "다른 얼굴에 잘못 켜짐"])
         self.tbl_eval.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch); self.tbl_eval.verticalHeader().hide()
-        l2.addWidget(self.tbl_eval); l2.addWidget(note("잡아냄은 높을수록(90%↑), 오발동은 낮을수록(5%↓) 좋아요. "
+        l2.addWidget(self.tbl_eval); l2.addWidget(note("잡아냄은 높을수록(90%↑), 잘못 켜짐은 낮을수록(5%↓) 좋아요. "
                                                       "낮게 나온 표정은 더 녹화하거나 더 구분되는 표정으로 바꿔 보세요."))
         h.addWidget(g2, 2)
+        self.train_detail.setVisible(False)
+        self.train_result = None
         return w
+
+    def _train_detail(self, on):
+        self.train_detail.setVisible(on)
+        self.btn_train_detail.setText("숫자 숨기기 ◂" if on else "숫자로 자세히 보기 ▸")
+
+    def _clear_train_rows(self):
+        while self.train_rows.count() > 1:          # 마지막 stretch는 남겨요
+            it = self.train_rows.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+
+    def _render_train(self):
+        """학습 화면 위쪽 문구와 표정별 결과. 이번 실행에서 학습한 결과가 없으면 지금 상태로 안내해요."""
+        self._clear_train_rows()
+        res = self.train_result
+        if res is None:
+            key, tone, text, btn = getattr(self, "data_step", None) or ("", "", "", "")
+            mc, mt = getattr(self, "model_chip", ("faint", ""))
+            if key in ("editor", "record"):
+                self.lbl_train_head.setText("아직 학습할 수 없어요")
+                theme.set_tone(self.lbl_train_head, "warn")
+                self.lbl_train_sub.setText(f"{text} &nbsp;→&nbsp; <a href='{key}'>[{btn}]</a>")
+            elif mc == "ok":
+                self.lbl_train_head.setText(f"{mt}")
+                theme.set_tone(self.lbl_train_head, "ok")
+                self.lbl_train_sub.setText("결과를 다시 보려면 [학습 시작]을 누르세요. 녹화를 더 했다면 다시 학습하면 돼요.")
+            else:
+                self.lbl_train_head.setText("녹화는 다 됐어요. [학습 시작]을 눌러 주세요")
+                theme.set_tone(self.lbl_train_head, "accent")
+                self.lbl_train_sub.setText("보통 10~30초 걸려요. 끝나면 표정마다 결과가 여기에 나와요.")
+            return
+        rows = {r["label"]: r for r in res["rows"]}
+        weak = []
+        for lab in res["labels"]:
+            j = judge_row(rows.get(lab))
+            line = QWidget(); hl = QHBoxLayout(line); hl.setContentsMargins(4, 2, 4, 2)
+            lb = QLabel(f"<span style='color:{theme.c(j['tone'])}; font-size:15px'><b>{j['icon']} {j['word']}</b></span>"
+                        f" &nbsp;<b>{lab}</b> — {j['advice']}")
+            lb.setTextFormat(Qt.RichText); lb.setWordWrap(True)
+            hl.addWidget(lb, 1)
+            if j["level"] in ("fair", "weak"):
+                weak.append(lab)
+                b = QPushButton("이 표정 더 녹화")
+                b.clicked.connect(lambda _=False, n=lab: self.record_more(n))
+                hl.addWidget(b)
+            self.train_rows.insertWidget(self.train_rows.count() - 1, line)
+        bad = [n for n in weak if judge_row(rows.get(n))["level"] == "weak"]
+        if bad:
+            self.lbl_train_head.setText(f"학습했어요. {len(bad)}개는 더 녹화해 주세요")
+            theme.set_tone(self.lbl_train_head, "warn")
+            self.lbl_train_sub.setText("[이 표정 더 녹화]로 보충한 뒤 다시 학습하면 좋아져요. 그대로 써 봐도 돼요.")
+        elif weak:
+            self.lbl_train_head.setText("학습했어요. 바로 써도 괜찮아요")
+            theme.set_tone(self.lbl_train_head, "ok")
+            self.lbl_train_sub.setText("‘괜찮아요’인 표정은 더 녹화하면 더 정확해져요. "
+                                       "<a href='run'>[실행하러 가기]</a>")
+        else:
+            self.lbl_train_head.setText("학습 완료! 모든 표정이 잘 구분돼요")
+            theme.set_tone(self.lbl_train_head, "ok")
+            self.lbl_train_sub.setText("<a href='run'>[실행하러 가기]</a>")
+
+    def record_more(self, label):
+        """[이 표정 더 녹화]: 표정 녹화 화면으로 가서 입력을 켜고 그 표정을 골라 둬요."""
+        self.tabs.setCurrentWidget(self.tab_rec)
+        if self.tabs.currentWidget() is not self.tab_rec or not self.rec_seg.set_current(0):
+            return
+        if not self.rec_running():
+            self.toggle_rec_page()
+        steps = getattr(self.rec_page, "steps", None) or []
+        i = next((k for k, st in enumerate(steps) if st[0] == label), None)
+        if i is not None and self.rec_running():
+            self.rec_page.lst.setCurrentRow(i)
 
     def _tab_mine(self):
         w = QWidget(); v = QVBoxLayout(w)
         v.addWidget(note("방송 녹화에서 이미 학습한 표정과 비슷한 장면, 그리고 반복된 새 표정 패턴을 찾아요. "
                          "검토 페이지(브라우저)에서 ✓/✗를 고르고 [결과 저장]으로 review.json을 받은 뒤, 아래 [검토 결과 반영]을 누르세요."))
         self.lst_sessions = QListWidget(); v.addWidget(self.lst_sessions, 1)
+        self.lbl_mine_empty = note("방송 녹화가 아직 없어요. <a href='stream'>[● 방송 녹화]</a>에서 녹화하거나, "
+                                   "실행할 때 ‘방송도 녹화’를 켜 두면 여기에 생겨요.", "warn")
+        self.lbl_mine_empty.setTextFormat(Qt.RichText)
+        self.lbl_mine_empty.linkActivated.connect(lambda _k: self.stream_seg.set_current(0))
+        v.addWidget(self.lbl_mine_empty)
         r = QHBoxLayout()
         self.btn_mine = QPushButton("후보 찾기"); self.btn_mine.setMinimumHeight(34); self.btn_mine.clicked.connect(self.mine)
         self.btn_reopen = QPushButton("검토 페이지 다시 열기"); self.btn_reopen.setEnabled(False); self.btn_reopen.clicked.connect(self.reopen_review)
@@ -392,17 +493,18 @@ class MainWindow(QMainWindow):
         self.txt_hk = {}
         for a, t in ACTION_LABELS.items():
             e = KeyCaptureEdit()
-            clr = QPushButton("지우기"); clr.clicked.connect(lambda _=False, ed=e: ed.set_combo(""))
+            clr = QPushButton("지우기"); clr.clicked.connect(lambda _=False, ed=e: (ed.set_combo(""), self._settings_changed()))
+            e.changed.connect(self._settings_changed)
             row = QHBoxLayout(); row.addWidget(e, 1); row.addWidget(clr)
             self.txt_hk[a] = e; f.addRow(t, row)
         f.addRow(note("칸을 클릭하고 원하는 키 조합을 누르면 등록돼요. <b>VTS 핫키와 같은 조합은 피하세요</b>. "
                       "동시에 눌리면 로그에 경고가 떠요. Stream Deck에서 보낸 키도 받아요."))
         mid.addWidget(g)
         r = QHBoxLayout()
-        bs = QPushButton("저장"); bs.setMinimumHeight(36); bs.clicked.connect(self.save_settings)
-        br = QPushButton("되돌리기"); br.clicked.connect(self.reload_config)
+        self.lbl_settings_state = note("바꾸면 바로 저장돼요.")
+        self.lbl_settings_state.setTextFormat(Qt.RichText)
         bo = QPushButton("데이터 폴더 열기"); bo.clicked.connect(lambda: self._open_folder(core.DATA_ROOT))
-        r.addWidget(bs, 2); r.addWidget(br, 1); r.addWidget(bo, 1)
+        r.addWidget(self.lbl_settings_state, 1); r.addWidget(bo)
         mid.addLayout(r)
         self.btn_adv = QPushButton("고급 설정 보기 ▸"); self.btn_adv.setCheckable(True); self.btn_adv.toggled.connect(self._adv_toggle)
         mid.addWidget(self.btn_adv)
@@ -434,7 +536,34 @@ class MainWindow(QMainWindow):
         bj = QPushButton("검사 후 저장"); bj.clicked.connect(self.save_json); gl.addWidget(bj)
         right.addWidget(g, 1)
         self.adv.setVisible(False)
+        # 바꾸면 잠깐 뒤에 저장해요 (글자를 치는 동안 여러 번 저장하지 않게)
+        self._settings_loading = False
+        self._settings_pending = False
+        self._save_timer = QTimer(self); self._save_timer.setSingleShot(True); self._save_timer.setInterval(500)
+        self._save_timer.timeout.connect(self.save_settings)
+        for sig in (self.cmb_source.currentIndexChanged, self.spn_cam.valueChanged, self.spn_vfps.valueChanged,
+                    self.txt_host.textChanged, self.spn_port.valueChanged, self.chk_triggers.toggled,
+                    self.dsp_on.valueChanged, self.dsp_off.valueChanged, self.spn_hold.valueChanged,
+                    self.dsp_min.valueChanged, self.dsp_smooth.valueChanged, self.chk_manual.toggled,
+                    self.dsp_manual.valueChanged, self.chk_hk.toggled):
+            sig.connect(self._settings_changed)
         return w
+
+    def _settings_changed(self, *_):
+        if self._settings_loading or self.cfg is None:
+            return
+        self.lbl_settings_state.setText(theme.span("저장하는 중…", "faint"))
+        self._save_timer.start()
+
+    def _settings_blocked(self):
+        """실행·녹화·학습 중에는 설정을 바로 바꾸지 않아요 (입력 방식이 바뀌면 데이터 폴더가 바뀌어요)."""
+        return bool((self.worker and self.worker.isRunning()) or self.rec_running()
+                    or (self.task and self.task.isRunning()))
+
+    def _flush_settings(self):
+        """멈춘 뒤 기다리던 설정 저장"""
+        if self._settings_pending and not self._settings_blocked():
+            self.save_settings()
 
     def _theme_picked(self, _i=None):
         """화면 테마는 [저장] 없이 바로 적용하고 저장해요 (다른 설정은 건드리지 않아요)."""
@@ -456,6 +585,7 @@ class MainWindow(QMainWindow):
         """테마가 바뀌면 서식 문구(색이 글자 안에 들어간 것)를 다시 만들어요."""
         if self.cfg:
             self._render_chips()
+            self._render_train()
 
     def _adv_toggle(self, on):
         self.adv.setVisible(on)
@@ -550,6 +680,7 @@ class MainWindow(QMainWindow):
         except AppError as e:
             self.error(str(e)); return
         c = self.cfg
+        self._settings_loading = True
         if c["input"]["source"] == "webcam" and self.cmb_source.findData("webcam") < 0:
             self.cmb_source.addItem(SOURCE_LABELS["webcam"] + "  (고급)", "webcam")
         self.cmb_source.setCurrentIndex(max(0, self.cmb_source.findData(c["input"]["source"])))
@@ -570,6 +701,7 @@ class MainWindow(QMainWindow):
             e.set_combo(c["hotkeys"].get(a, ""))
         self._sens_from_numbers()
         self._source_ui()
+        self._settings_loading = False
         self.rec_shim.cfg = copy.deepcopy(c)
         self.txt_json.setPlainText(core.CONFIG_PATH.read_text(encoding="utf-8"))
         if not keep_editor and not self.editor.dirty:
@@ -587,6 +719,9 @@ class MainWindow(QMainWindow):
         self.model_chip = self._model_status()
         self.data_step = self._data_step()
         self._render_chips()
+        if self.model_chip[0] != "ok":      # 녹화·표정이 바뀌었으면 지난 결과는 안 맞아요
+            self.train_result = None
+        self._render_train()
         hk = c["hotkeys"]
         if hk.get("enabled", True):
             self.lbl_hotkeys.setText("단축키: " + "   ".join(f"{ACTION_LABELS[a]} {pretty_combo(hk.get(a))}" for a in ACTION_LABELS if hk.get(a)))
@@ -604,8 +739,12 @@ class MainWindow(QMainWindow):
             it = QListWidgetItem(f"{name}    {mins}분    표시 {marks}회")
             it.setData(Qt.UserRole, name); it.setFlags(it.flags() | Qt.ItemIsUserCheckable); it.setCheckState(Qt.Checked)
             self.lst_sessions.addItem(it)
-        if not self.lst_sessions.count():
+        empty = not self.lst_sessions.count()
+        if empty:
             it = QListWidgetItem("(방송 녹화가 아직 없어요)"); it.setFlags(Qt.NoItemFlags); self.lst_sessions.addItem(it)
+        self.lbl_mine_empty.setVisible(empty)
+        if not (self.task and self.task.isRunning()):
+            self.btn_mine.setEnabled(not empty)
 
     # ---------------------------------------------------------------- 상태 표시
     NEED_FRAMES = 150   # 이만큼은 녹화돼야 학습할 만해요 (약 5초, 표정·움직임 탭 기준과 같아요)
@@ -640,6 +779,13 @@ class MainWindow(QMainWindow):
             step = ("vts", "bad", "VTube Studio에 연결할 수 없어요. VTS를 켜고 ‘Start API’를 켜 주세요.", "방법 보기")
         key, tone, text, btn = step
         self.next_step = key
+        # 실행 탭: 아직 준비가 안 됐으면 무엇부터 하면 되는지 (테스트로 켜 보는 건 막지 않아요)
+        if key in ("live", "run"):
+            self.lbl_run_hint.setText("")
+        else:
+            self.lbl_run_hint.setText("아직 실행할 준비가 안 됐어요: " + text
+                                      + (f" &nbsp;→&nbsp; <a href='{key}'>[{btn}]</a>" if btn else ""))
+        self.lbl_run_hint.setVisible(key not in ("live", "run"))
         link = (f" &nbsp;→&nbsp; <a href='{key}' style='color:{theme.c('accent')}; font-weight:bold'>[{btn}]</a>" if btn else "")
         self.lbl_next.setText(theme.span("다음 할 일:", "faint") + " " + theme.span(text, tone, bold=True) + link)
 
@@ -812,6 +958,7 @@ class MainWindow(QMainWindow):
         self.run_preview.clear_image(); self.rec_preview.clear_image()
         if kind in ("record", "stream"):
             self.refresh_all()
+        QTimer.singleShot(0, self._flush_settings)
 
     def toggle_run(self):
         if self.worker and self.worker.kind == "live":
@@ -893,6 +1040,7 @@ class MainWindow(QMainWindow):
                 b.setEnabled(True)
             self.task = None
             self.refresh_all()
+            QTimer.singleShot(0, self._flush_settings)
         self.task = TaskWorker(fn)
         self.task.done.connect(on_done)
         self.task.failed.connect(lambda m: self.error(m))
@@ -906,6 +1054,8 @@ class MainWindow(QMainWindow):
         self._run_task(lambda: core.train_model(cfg), self.on_trained, (self.btn_train, self.btn_retrain))
 
     def on_trained(self, res):
+        self.train_result = res
+        self._render_train()
         self.tbl_eval.setRowCount(0)
         for row in res["rows"]:
             r = self.tbl_eval.rowCount(); self.tbl_eval.insertRow(r)
@@ -962,8 +1112,13 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- 설정
     def save_settings(self):
-        if self.worker and self.worker.isRunning():
-            self.error("실행/녹화를 멈춘 뒤 저장해 주세요.", "알림"); return
+        """설정 탭 값을 config.json에 저장해요 (바꾸면 자동으로 불려요). 문제는 알림창 대신 탭 안에 보여 줘요."""
+        self._save_timer.stop()
+        state = self.lbl_settings_state
+        if self._settings_blocked():
+            self._settings_pending = True
+            state.setText(theme.span("실행·녹화·학습 중이라 멈추면 저장할게요.", "warn"))
+            return False
         c = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))
         core.fill_defaults(c)
         old_src = c["input"]["source"]
@@ -974,21 +1129,39 @@ class MainWindow(QMainWindow):
         d = c["detection"]
         d["on_threshold"], d["off_threshold"] = round(self.dsp_on.value(), 3), round(self.dsp_off.value(), 3)
         d["hold_frames"], d["min_active_sec"], d["smoothing"] = self.spn_hold.value(), round(self.dsp_min.value(), 2), round(self.dsp_smooth.value(), 3)
+        problem = None
         if d["off_threshold"] >= d["on_threshold"]:
-            self.error("꺼지는 기준은 켜지는 기준보다 낮아야 해요."); return
+            problem = "꺼지는 기준은 켜지는 기준보다 낮아야 해요."
         c["manual"]["enabled"], c["manual"]["hold_sec"] = self.chk_manual.isChecked(), self.dsp_manual.value()
         c["hotkeys"]["enabled"] = self.chk_hk.isChecked()
         c.setdefault("ui", {})["theme"] = self.cmb_theme.currentData()
         combos = {}
         for a, e in self.txt_hk.items():
             t = e.combo.strip()
-            if t and t in combos:
-                self.error(f"'{ACTION_LABELS[a]}'와 '{ACTION_LABELS[combos[t]]}'의 단축키가 같아요."); return
+            if t and t in combos and not problem:
+                problem = f"'{ACTION_LABELS[a]}'와 '{ACTION_LABELS[combos[t]]}'의 단축키가 같아요. 하나를 바꿔 주세요."
             combos[t] = a
             c["hotkeys"][a] = t
+        if problem:
+            state.setText(theme.span("저장하지 못했어요: " + problem, "bad"))
+            return False
+        self._settings_pending = False
         core.save_config(c)
-        core.log("[안내] 설정을 저장했어요." + ("  입력 소스를 바꿨어요: 이 소스로 녹화·학습을 해야 실행할 수 있어요." if old_src != c["input"]["source"] else ""))
-        self.reload_config()
+        src_changed = old_src != c["input"]["source"]
+        core.log("[안내] 설정을 저장했어요." + ("  입력 방식을 바꿨어요: 이 방식으로 녹화·학습을 해야 실행할 수 있어요." if src_changed else ""))
+        try:
+            self.cfg = core.load_config()
+        except AppError as e:
+            self.error(str(e)); return False
+        self.rec_shim.cfg = copy.deepcopy(self.cfg)
+        self.txt_json.setPlainText(core.CONFIG_PATH.read_text(encoding="utf-8"))
+        if src_changed:
+            if not self.editor.dirty:
+                self.editor.load(self.cfg)
+            self.train_result = None
+        self.refresh_all()
+        state.setText(theme.span("✓ 저장했어요", "ok") + (" — 이 입력 방식으로 다시 녹화·학습해 주세요." if src_changed else ""))
+        return True
 
     def save_json(self):
         if self.worker and self.worker.isRunning():

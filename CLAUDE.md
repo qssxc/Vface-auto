@@ -5,7 +5,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 안내예요. claude.ai 
 ## 무엇인가
 VTube Studio(VTS)용 도구. 사용자의 얼굴 입력을 학습해서 VTS 표정/핫키 on/off와 꼬리·귀 같은 파라미터를
 버튼 대신 자동으로 움직여요. 개발자는 방송인이 아니라서 테스터(버튼 대신 자동화가 필요한 VTuber)에게
-`0.9.x-beta`로 배포하고 피드백을 받는 중이에요. 저장소 이름: Vface-auto. 현재 버전: **0.9.8-beta** (`vface/paths.py`의 APP_VERSION, README 변경 기록과 같이 올려요).
+`0.9.x-beta`로 배포하고 피드백을 받는 중이에요. 저장소 이름: Vface-auto. 현재 버전: **0.9.9-beta** (`vface/paths.py`의 APP_VERSION, README 변경 기록과 같이 올려요).
 
 ## 사용자와 말하는 방식
 - 사용자는 한국어로 대화해요. 답변, UI 문구, 로그, 주석, 문서는 모두 **쉬운 한국어 해요체**로.

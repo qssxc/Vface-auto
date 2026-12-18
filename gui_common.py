@@ -185,6 +185,36 @@ class Segments(QWidget):
         return i == self.current()
 
 
+# ----------------------------------------------------------------------------
+# 학습 결과 판정 (마법사와 메인 창이 같이 써요)
+# ----------------------------------------------------------------------------
+GOOD = (0.90, 0.05)     # 잡아낸 비율 이상, 착각한 비율 이하 → 좋아요
+FAIR = (0.75, 0.12)     # → 괜찮아요. 이보다 낮으면 더 녹화해 주세요
+
+
+def judge_row(row):
+    """검증 결과 한 줄 → {level: good/fair/weak/none, tone, icon, word, advice}"""
+    if row is None or row.get("recall") is None:
+        return {"level": "none", "tone": "ok", "icon": "✓", "word": "학습했어요",
+                "advice": "검증할 데이터가 부족해서 점수는 없어요. 실행 탭에서 테스트로 확인해 보세요."}
+    rec = row["recall"] or 0
+    fp = max(row.get("fp_talking") or 0, row.get("fp_other") or 0)
+    if rec >= GOOD[0] and fp <= GOOD[1]:
+        return {"level": "good", "tone": "ok", "icon": "✓", "word": "좋아요", "advice": "잘 구분돼요."}
+    if rec < FAIR[0]:
+        advice = (f"이 표정을 놓칠 때가 많아요 (잡아낸 비율 {rec * 100:.0f}%). "
+                  "조금 더 또렷하게 지어서 더 녹화해 주세요.")
+    elif fp > FAIR[1]:
+        advice = (f"다른 얼굴을 이 표정으로 착각할 때가 많아요 ({fp * 100:.0f}%). "
+                  "평소 얼굴과 더 다르게 지어서 다시 녹화해 주세요.")
+    else:
+        what = (f"가끔 놓쳐요 (잡아낸 비율 {rec * 100:.0f}%)" if rec < GOOD[0]
+                else f"가끔 다른 얼굴에 켜져요 ({fp * 100:.0f}%)")
+        return {"level": "fair", "tone": "warn", "icon": "!", "word": "괜찮아요",
+                "advice": f"쓸 수는 있어요. {what}. 더 녹화하면 좋아져요."}
+    return {"level": "weak", "tone": "bad", "icon": "✗", "word": "더 녹화해 주세요", "advice": advice}
+
+
 def hline():
     f = QFrame(); f.setObjectName("hline"); f.setFrameShape(QFrame.HLine); return f
 

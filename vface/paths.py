@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 
-APP_VERSION = "0.9.8-beta"
+APP_VERSION = "0.9.9-beta"
 MODEL_VERSION = 3
 
 # ----------------------------------------------------------------------------
