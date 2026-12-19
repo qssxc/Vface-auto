@@ -33,6 +33,7 @@ config의 `ui.theme`(system / light / dark)에 저장돼요. 어둡게는 Fusion
 | `ok_bg`, `bad_bg`, `focus_bg` | 표 칸 배경, 잘못된 입력칸, 단축키 입력 중 |
 | `bar`, `bar_active`, `bar_driver`, `bar_block`, `bar_param`, `bar_mid`, `threshold`, `track` | 실행 탭 막대 |
 | `preview`, `preview_text` | 카메라 미리보기 배경 |
+| `glyph_line`, `glyph_point`, `glyph_dim` | VTS·VBridger 입력의 얼굴 스켈레톤: 선 / 움직이는 점 / 얼굴이 안 보일 때. `apply()`가 `vface.inputs.glyph.set_colors`로 넘겨요 (배경은 `preview`) |
 
 **쓰는 방법**
 ```python
@@ -85,6 +86,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | 로그 줄 (`show_log`) | 메인 창 아래 | 평소에는 마지막 한 줄만. [로그 보기 ▴]로 펼치고, `[오류]` 로그나 오류 알림 때 자동으로 펼쳐요 |
 | `BarList` | 실행 탭 | 표정 확률(빨간 선 = 켜지는 기준), 파라미터 값 |
 | `Preview` + 배지 | 실행·녹화 | 카메라 화면. 배지: REC(rec), MANUAL(warn), NO FACE(faint) |
+| 얼굴 스켈레톤 (`vface/inputs/glyph.py`) | 실행·녹화 미리보기, 방송 썸네일 | VTS·VBridger 입력일 때 카메라 대신 나오는 그림. 캐릭터가 아니라 값 확인용이라 선(윤곽·눈·눈썹·코·입)과 점(눈동자·눈썹 끝·입꼬리)만 그려요. 모양은 `face_shapes`(숫자), 그리기는 `draw_face_glyph` |
 | `MotionCard` | 표정·움직임 탭 | 꼬리·귀 움직임 하나 (objectName `mcard`) |
 | `KeyCaptureEdit` | 설정 탭 | 단축키 입력 |
 | 학습 판정 `judge_row(row)` | gui_common | 검증 결과 한 줄 → 좋아요(✓, ok) / 괜찮아요(!, warn) / 더 녹화해 주세요(✗, bad) / 점수 없음. 마법사와 메인 창이 같이 써요. 기준은 `GOOD`(잡아냄 90%↑, 잘못 켜짐 5%↓), `FAIR`(75%↑, 12%↓) |

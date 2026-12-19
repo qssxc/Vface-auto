@@ -20,6 +20,7 @@ PALETTES = {
         "ok_bg": "#e3f4e8", "bad_bg": "#fde7e5", "focus_bg": "#eef4ff",
         "bar": "#5b8def", "bar_active": "#f0b429", "bar_driver": "#9b7fe6", "bar_block": "#9aa0a6",
         "bar_param": "#3fb47c", "bar_mid": "#999999", "threshold": "#d33333",
+        "glyph_line": "#d6dbe4", "glyph_point": "#f7b23f", "glyph_dim": "#5c5f66",
     },
     "dark": {
         "text": "#e6e7ea", "strong": "#dcdde1", "body": "#c4c6cc", "muted": "#a2a5ad", "faint": "#7d818a",
@@ -29,6 +30,7 @@ PALETTES = {
         "ok_bg": "#1f3d2b", "bad_bg": "#4a2326", "focus_bg": "#23324d",
         "bar": "#5b8def", "bar_active": "#f0b429", "bar_driver": "#9b7fe6", "bar_block": "#6b7078",
         "bar_param": "#3fb47c", "bar_mid": "#7d818a", "threshold": "#ff6b6b",
+        "glyph_line": "#ced3dc", "glyph_point": "#f7b23f", "glyph_dim": "#4f525a",
     },
 }
 TONES = ("text", "strong", "body", "muted", "faint", "ok", "warn", "bad", "accent", "rec")
@@ -159,7 +161,17 @@ def apply(mode, app=None, force=False):
         app.setStyle(st)
         app.setPalette(st.standardPalette())
     app.setStyleSheet(stylesheet())
+    _glyph_colors()
     notifier.changed.emit()
+
+
+def _glyph_colors():
+    """VTS·VBridger 입력의 얼굴 그림도 미리보기 칸 색에 맞춰요."""
+    try:
+        from vface.inputs import glyph
+    except Exception:
+        return
+    glyph.set_colors(bg=c("preview"), line=c("glyph_line"), point=c("glyph_point"), dim=c("glyph_dim"))
 
 
 def current_mode():
