@@ -24,6 +24,7 @@ python tests/test_early_log.py     # 로그 창이 생기기 전 로그·로그 
 python tests/test_theme.py         # 화면 테마(밝게/어둡게) 전환·저장, GUI 코드에 색을 직접 적지 않았는지
 python tests/test_layout.py        # 탭 순서, 녹화·학습/방송 묶음, 로그 접기, "다음 할 일" 안내 (학습까지 해서 1분쯤)
 python tests/test_friendly.py      # 학습 결과 판정(좋아요/괜찮아요/더 녹화), 설정 바로 저장, 빈 화면 안내
+python tests/test_run_options.py   # 실행 옵션: [표정 켜고 끄기] 하나로(시작 전·실행 중·단축키), [★ 표시]는 방송 녹화 중에만 (test_webcam_live 다음에)
 python tests/test_mini.py          # 방송용 작은 창·트레이: 기본 꺼짐, 켜면 실행 상태를 따라가고 버튼이 동작하는지
 python tests/test_glyph.py         # 얼굴 스켈레톤 그림: 값에 따른 모양, 썸네일 크기, 얼굴 없음, 테마 색
 ```

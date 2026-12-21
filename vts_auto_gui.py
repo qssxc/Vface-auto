@@ -190,23 +190,33 @@ class MainWindow(QMainWindow):
         self.run_status.setFont(f); side.addWidget(self.run_status)
         self.run_sub = theme.set_tone(QLabel(""), "muted"); self.run_sub.setWordWrap(True)
         side.addWidget(self.run_sub)
-        opts = QHBoxLayout()
-        self.chk_dry = QCheckBox("VTS 제어 없이 테스트")
-        self.chk_params = QCheckBox("파라미터만 (on/off 없음)")
-        self.chk_log = QCheckBox("방송도 녹화")
-        for c in (self.chk_dry, self.chk_params, self.chk_log):
-            opts.addWidget(c)
-        side.addLayout(opts)
         row = QHBoxLayout()
         self.btn_run = QPushButton("▶ 시작"); self.btn_run.setMinimumHeight(34)
         self.btn_run.clicked.connect(self.toggle_run)
         row.addWidget(self.btn_run, 2)
-        self.run_cmd_btns = []
-        for act in ("pause", "release_all", "toggle_triggers", "mark"):
-            b = QPushButton(ACTION_LABELS[act]); b.setEnabled(False)
+        self.btn_pause = QPushButton("⏸ 일시정지")
+        self.btn_release = QPushButton("■ 모두 끄기")
+        self.btn_mark = QPushButton("★ 표시")
+        self.btn_mark.setToolTip("방송도 녹화 중일 때, 나중에 후보 찾기에서 볼 장면에 표시해요")
+        self.run_cmd_btns = [self.btn_pause, self.btn_release, self.btn_mark]
+        for b, act in zip(self.run_cmd_btns, ("pause", "release_all", "mark")):
+            b.setEnabled(False)
             b.clicked.connect(lambda _=False, a=act: self.worker and self.worker.command(a))
-            row.addWidget(b, 1); self.run_cmd_btns.append(b)
+            row.addWidget(b, 1)
         side.addLayout(row)
+        # 실행 옵션: 표정 on/off는 실행 중에도 바꿀 수 있고, 나머지는 시작 전에만
+        opts = QHBoxLayout()
+        self.chk_triggers = QCheckBox("표정 켜고 끄기")
+        self.chk_triggers.setToolTip("끄면 꼬리·귀 같은 움직임만 해요. 실행 중에도 바꿀 수 있고, 다음 실행에도 기억해요.")
+        self.chk_triggers.toggled.connect(self._triggers_picked)
+        self.chk_log = QCheckBox("방송도 녹화")
+        self.chk_log.setToolTip("실행하면서 방송 녹화도 해요. 나중에 [방송 녹화·후보] 탭에서 후보 찾기에 써요.")
+        self.chk_dry = QCheckBox("연습 (VTS는 안 움직여요)")
+        self.chk_dry.setToolTip("VTS에 연결하지 않고 막대만 보면서 감지가 잘 되는지 확인해요.")
+        for c in (self.chk_triggers, self.chk_log, self.chk_dry):
+            opts.addWidget(c)
+        opts.addStretch(1)
+        side.addLayout(opts)
         self.lbl_hotkeys = note(""); side.addWidget(self.lbl_hotkeys)
         self.lbl_run_hint = note("", "warn"); self.lbl_run_hint.setTextFormat(Qt.RichText)
         self.lbl_run_hint.linkActivated.connect(self._next_clicked)
@@ -470,8 +480,6 @@ class MainWindow(QMainWindow):
         self.lbl_sens = note(""); gv.addWidget(self.lbl_sens)
         self.sld_sens.valueChanged.connect(self._sens_changed)
         self.sld_sens.sliderReleased.connect(lambda: self._sens_changed(self.sld_sens.value()))  # 같은 칸에 놓아도 적용
-        self.chk_triggers = QCheckBox("표정 켜고 끄기 사용  (끄면 꼬리·귀 움직임만)")
-        gv.addWidget(self.chk_triggers)
         left.addWidget(g)
         g = QGroupBox("VTS에서 직접 바꿀 때"); f = QFormLayout(g)
         self.chk_manual = QCheckBox("내가 VTS에서 표정을 직접 바꾸면 잠시 손 떼기")
@@ -552,7 +560,7 @@ class MainWindow(QMainWindow):
         self._save_timer = QTimer(self); self._save_timer.setSingleShot(True); self._save_timer.setInterval(500)
         self._save_timer.timeout.connect(self.save_settings)
         for sig in (self.cmb_source.currentIndexChanged, self.spn_cam.valueChanged, self.spn_vfps.valueChanged,
-                    self.txt_host.textChanged, self.spn_port.valueChanged, self.chk_triggers.toggled,
+                    self.txt_host.textChanged, self.spn_port.valueChanged,
                     self.dsp_on.valueChanged, self.dsp_off.valueChanged, self.spn_hold.valueChanged,
                     self.dsp_min.valueChanged, self.dsp_smooth.valueChanged, self.chk_manual.toggled,
                     self.dsp_manual.valueChanged, self.chk_hk.toggled):
@@ -596,6 +604,22 @@ class MainWindow(QMainWindow):
         if self.cfg:
             self._render_chips()
             self._render_train()
+
+    def _triggers_picked(self, on):
+        """[표정 켜고 끄기]: 실행 중이면 바로 바꾸고, 다음 실행을 위해 저장해요 (다른 설정은 건드리지 않아요)."""
+        if self.worker and self.worker.kind == "live":
+            self.worker.command("toggle_triggers")
+        if not self.cfg or bool(self.cfg.get("triggers_enabled", True)) == on:
+            return
+        self.cfg["triggers_enabled"] = on
+        try:
+            c = json.loads(core.CONFIG_PATH.read_text(encoding="utf-8"))
+            c["triggers_enabled"] = on
+            core.save_config(c)
+        except (OSError, ValueError) as e:
+            core.log(f"[경고] 표정 켜고 끄기 설정을 저장하지 못했어요: {e}")
+            return
+        self.txt_json.setPlainText(core.CONFIG_PATH.read_text(encoding="utf-8"))
 
     # ------------------------------------------------------- 작은 창 · 트레이
     def _extras_apply(self, *_):
@@ -733,7 +757,9 @@ class MainWindow(QMainWindow):
         self.spn_cam.setValue(int(c.get("camera", 0))); self.spn_vfps.setValue(int(c["input"]["vts_fps"]))
         self.txt_host.setText(c["vts"]["host"]); self.spn_port.setValue(int(c["vts"]["port"]))
         d = c["detection"]
+        self.chk_triggers.blockSignals(True)
         self.chk_triggers.setChecked(bool(c.get("triggers_enabled", True)))
+        self.chk_triggers.blockSignals(False)
         self.dsp_on.setValue(d["on_threshold"]); self.dsp_off.setValue(d["off_threshold"]); self.spn_hold.setValue(d["hold_frames"])
         self.dsp_min.setValue(d["min_active_sec"]); self.dsp_smooth.setValue(d["smoothing"])
         self.chk_manual.setChecked(bool(c["manual"]["enabled"])); self.dsp_manual.setValue(float(c["manual"]["hold_sec"]))
@@ -998,8 +1024,13 @@ class MainWindow(QMainWindow):
         self.btn_run.setText("▶ 시작"); self.btn_run.setEnabled(True)
         for b in self.run_cmd_btns:
             b.setEnabled(False)
-        for c in (self.chk_dry, self.chk_params, self.chk_log):
+        self.btn_pause.setText("⏸ 일시정지")
+        for c in (self.chk_dry, self.chk_log):
             c.setEnabled(True)
+        if self.cfg:     # 단축키로 바꾼 표정 on/off는 이번 실행에만 → 저장된 값으로 돌려놔요
+            self.chk_triggers.blockSignals(True)
+            self.chk_triggers.setChecked(bool(self.cfg.get("triggers_enabled", True)))
+            self.chk_triggers.blockSignals(False)
         self.run_status.setText("멈춤"); theme.set_tone(self.run_status, "")
         self._extras_state("멈춤", "", "", False)
         self._render_next()
@@ -1016,12 +1047,13 @@ class MainWindow(QMainWindow):
         if self.busy():
             return
         cfg = copy.deepcopy(self.cfg)
-        dry, po, lg = self.chk_dry.isChecked(), self.chk_params.isChecked(), self.chk_log.isChecked()
-        self._start_worker(lambda: core.LiveSession(cfg, dry_run=dry, params_only=po, log_stream=lg), "live", self.on_live)
+        cfg["triggers_enabled"] = self.chk_triggers.isChecked()
+        dry, lg = self.chk_dry.isChecked(), self.chk_log.isChecked()
+        self._start_worker(lambda: core.LiveSession(cfg, dry_run=dry, log_stream=lg), "live", self.on_live)
         self.btn_run.setText("■ 정지")
-        for b in self.run_cmd_btns:
-            b.setEnabled(True)
-        for c in (self.chk_dry, self.chk_params, self.chk_log):
+        self.btn_pause.setEnabled(True); self.btn_release.setEnabled(True)
+        self.btn_mark.setEnabled(lg)
+        for c in (self.chk_dry, self.chk_log):
             c.setEnabled(False)
         self.run_status.setText("시작하는 중…")
         self._render_next()
@@ -1042,6 +1074,12 @@ class MainWindow(QMainWindow):
         else:
             st, col = "대기 중", "accent"
         self.run_status.setText(st); theme.set_tone(self.run_status, col)
+        self.btn_pause.setText("▶ 다시 시작" if s["paused"] else "⏸ 일시정지")
+        self.btn_mark.setEnabled(bool(s["logging"]))
+        if self.chk_triggers.isChecked() != bool(s["triggers_on"]):   # 단축키로 바꿨을 때
+            self.chk_triggers.blockSignals(True)
+            self.chk_triggers.setChecked(bool(s["triggers_on"]))
+            self.chk_triggers.blockSignals(False)
         sub = [f"{s['fps']:.0f} fps"]
         if blocked:
             sub.append("✋ 수동 조작 양보: " + ", ".join(f"{g} {t:.0f}초" for g, t in blocked.items()))
@@ -1179,7 +1217,6 @@ class MainWindow(QMainWindow):
         c["input"]["source"] = self.cmb_source.currentData()
         c["camera"] = self.spn_cam.value(); c["input"]["vts_fps"] = self.spn_vfps.value()
         c["vts"]["host"] = self.txt_host.text().strip() or "localhost"; c["vts"]["port"] = self.spn_port.value()
-        c["triggers_enabled"] = self.chk_triggers.isChecked()
         d = c["detection"]
         d["on_threshold"], d["off_threshold"] = round(self.dsp_on.value(), 3), round(self.dsp_off.value(), 3)
         d["hold_frames"], d["min_active_sec"], d["smoothing"] = self.spn_hold.value(), round(self.dsp_min.value(), 2), round(self.dsp_smooth.value(), 3)
@@ -1276,7 +1313,7 @@ class MainWindow(QMainWindow):
         if dlg.result_action in ("test", "run"):
             self.tabs.setCurrentWidget(self.tab_run)
             self.chk_dry.setChecked(dlg.result_action == "test")
-            self.chk_params.setChecked(False); self.chk_log.setChecked(False)
+            self.chk_log.setChecked(False)
             QTimer.singleShot(300, self.toggle_run)
 
     def shutdown(self):

@@ -153,7 +153,8 @@ class LiveSession(_BaseSession):
             cfg = dict(cfg, motions=motions)
             self.cfg = cfg
         validate_motions(cfg, self.names)
-        self.trig = [l for l in trigger_labels(cfg) if l in self.dets.labels]
+        # 표정 on/off를 꺼 두고 시작해도 실행 중에 켤 수 있게 그룹은 항상 만들어요 (triggers_enabled는 시작 상태)
+        self.trig = [l for l in trigger_labels(dict(cfg, triggers_enabled=True)) if l in self.dets.labels]
         groups = {l["name"]: l["group"] for l in cfg["labels"] if l["name"] in self.trig}
         missing = [l for l in detected_labels(cfg) if l not in self.dets.labels]
         if missing:
@@ -162,7 +163,7 @@ class LiveSession(_BaseSession):
         self.pranges = self.motions.ranges()
         if not groups and not self.pranges:
             raise AppError("켜고 끌 표정도, 움직일 파라미터(motions)도 없어요. 설정을 확인하세요.")
-        self.triggers_on = bool(groups) and not params_only
+        self.triggers_on = bool(groups) and not params_only and bool(cfg.get("triggers_enabled", True))
         self.engine = TriggerEngine(groups, cfg["detection"])
         self.window = OnlineWindow(bundle["window"])
         self.src = None
