@@ -37,7 +37,9 @@ DEFAULT_CONFIG = {
                 "toggle_triggers": "<ctrl>+<alt>+<shift>+t"},
     "motions": [],
     "setup_done": False,
-    "ui": {"theme": "system"},          # 화면 테마: system(윈도우 설정 따르기) / light / dark
+    "ui": {"theme": "system",          # 화면 테마: system(윈도우 설정 따르기) / light / dark
+           "mini_window": False,         # 실행할 때 작은 창(항상 위) 띄우기 — 방송 캡처와 꼬일 수 있어서 기본 꺼짐
+           "tray": False},               # 알림 영역(트레이) 아이콘 — 기본 꺼짐
     "stream": {"thumb_fps": 5, "thumb_width": 160},
     "mine": {"episode_on": 0.3, "episode_keep": 0.15, "min_frames": 8, "max_gap": 10,
              "max_per_label": 40, "novel_min_frames": 15, "novelty_percentile": 99, "novelty_scale": 1.0,

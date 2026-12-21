@@ -100,6 +100,9 @@ class MainWindow(QMainWindow):
         self.task = None
         self.last_review = None
         self.cfg = None
+        self.mini = None        # 방송용 작은 창 (설정에서 켰을 때만)
+        self.tray = None        # 알림 영역 아이콘 (설정에서 켰을 때만)
+        self._run_state = ("멈춤", "", "", False)
         self._build()
         self.reload_config()
         self.start_tab()
@@ -484,6 +487,13 @@ class MainWindow(QMainWindow):
         self.cmb_theme.currentIndexChanged.connect(self._theme_picked)
         f.addRow("화면 테마", self.cmb_theme)
         f.addRow(note("고르면 바로 바뀌고 저장돼요. 어두운 방송 화면에 맞추려면 [어둡게]를 골라 보세요."))
+        self.chk_mini = QCheckBox("실행할 때 작은 창 띄우기 (항상 위)")
+        self.chk_tray = QCheckBox("알림 영역(트레이)에 아이콘 두기")
+        for c in (self.chk_mini, self.chk_tray):
+            c.toggled.connect(self._extras_apply); c.toggled.connect(self._settings_changed)
+            f.addRow(c)
+        f.addRow(note("둘 다 처음에는 꺼져 있어요. OBS에서 '디스플레이 캡처'를 쓰면 작은 창이 방송에 나올 수 있어요 "
+                      "('창 캡처'나 VTS '게임 캡처'는 괜찮아요). 트레이를 켜도 창을 닫으면 프로그램이 끝나요."))
         left.addWidget(g)
         left.addStretch(1)
 
@@ -586,6 +596,42 @@ class MainWindow(QMainWindow):
         if self.cfg:
             self._render_chips()
             self._render_train()
+
+    # ------------------------------------------------------- 작은 창 · 트레이
+    def _extras_apply(self, *_):
+        """설정의 [작은 창]·[트레이] 체크에 맞춰 만들거나 치워요 (둘 다 기본 꺼짐)."""
+        import gui_mini
+        running = bool(self.worker and self.worker.kind == "live")
+        if self.chk_mini.isChecked() and not self.mini:
+            self.mini = gui_mini.MiniWindow(self)
+            self.mini.set_state(*self._run_state)
+            if running:
+                self.mini.show()
+        elif not self.chk_mini.isChecked() and self.mini:
+            self.mini.close(); self.mini.deleteLater(); self.mini = None
+        if self.chk_tray.isChecked() and not self.tray:
+            if not gui_mini.tray_available():
+                core.log("[경고] 이 컴퓨터에서는 알림 영역(트레이) 아이콘을 쓸 수 없어요.")
+                return
+            self.tray = gui_mini.Tray(self)
+            self.tray.set_state(*self._run_state)
+            self.tray.show()
+        elif not self.chk_tray.isChecked() and self.tray:
+            self.tray.hide(); self.tray.deleteLater(); self.tray = None
+
+    def _extras_state(self, text, tone, sub, running):
+        """실행 상태를 작은 창·트레이에도 보여요."""
+        self._run_state = (text, tone, sub, running)
+        for x in (self.mini, self.tray):
+            if x:
+                x.set_state(*self._run_state)
+
+    def show_main(self):
+        """작은 창·트레이에서 큰 창 열기"""
+        if self.isMinimized():
+            self.showNormal()
+        self.show(); self.raise_(); self.activateWindow()
+        self.tabs.setCurrentWidget(self.tab_run)
 
     def _adv_toggle(self, on):
         self.adv.setVisible(on)
@@ -697,11 +743,14 @@ class MainWindow(QMainWindow):
         self.cmb_theme.setCurrentIndex(max(0, self.cmb_theme.findData(mode)))
         self.cmb_theme.blockSignals(False)
         theme.apply(mode)
+        self.chk_mini.setChecked(bool(c["ui"].get("mini_window", False)))
+        self.chk_tray.setChecked(bool(c["ui"].get("tray", False)))
         for a, e in self.txt_hk.items():
             e.set_combo(c["hotkeys"].get(a, ""))
         self._sens_from_numbers()
         self._source_ui()
         self._settings_loading = False
+        self._extras_apply()
         self.rec_shim.cfg = copy.deepcopy(c)
         self.txt_json.setPlainText(core.CONFIG_PATH.read_text(encoding="utf-8"))
         if not keep_editor and not self.editor.dirty:
@@ -952,6 +1001,7 @@ class MainWindow(QMainWindow):
         for c in (self.chk_dry, self.chk_params, self.chk_log):
             c.setEnabled(True)
         self.run_status.setText("멈춤"); theme.set_tone(self.run_status, "")
+        self._extras_state("멈춤", "", "", False)
         self._render_next()
         self.btn_stream.setText("● 방송 녹화 시작")
         self.btn_stream_mark.setEnabled(False); self.btn_stream.setEnabled(True)
@@ -975,6 +1025,9 @@ class MainWindow(QMainWindow):
             c.setEnabled(False)
         self.run_status.setText("시작하는 중…")
         self._render_next()
+        self._extras_state("시작하는 중…", "", "", True)
+        if self.mini:
+            self.mini.show(); self.mini.raise_()
 
     def on_live(self, s):
         blocked = s["blocked"]
@@ -997,6 +1050,7 @@ class MainWindow(QMainWindow):
         if not s["face"]:
             sub.append("얼굴 없음")
         self.run_sub.setText("   ·   ".join(sub))
+        self._extras_state(st, col, "   ·   ".join(sub), True)
         badge = "MANUAL" if blocked else ("REC" if s["logging"] else "")
         self.run_preview.show_image(s["image"], badge, "warn" if blocked else "rec")
         rows = []
@@ -1135,6 +1189,7 @@ class MainWindow(QMainWindow):
         c["manual"]["enabled"], c["manual"]["hold_sec"] = self.chk_manual.isChecked(), self.dsp_manual.value()
         c["hotkeys"]["enabled"] = self.chk_hk.isChecked()
         c.setdefault("ui", {})["theme"] = self.cmb_theme.currentData()
+        c["ui"]["mini_window"], c["ui"]["tray"] = self.chk_mini.isChecked(), self.chk_tray.isChecked()
         combos = {}
         for a, e in self.txt_hk.items():
             t = e.combo.strip()
@@ -1238,6 +1293,10 @@ class MainWindow(QMainWindow):
                 p.leave()
         self.rec_page.leave()
         self._stop_worker()
+        if self.tray:
+            self.tray.hide()
+        if self.mini:
+            self.mini.close()
         from gui_common import stop_all_threads
         left = stop_all_threads(8000)   # 표정 목록 불러오기·학습 등 남은 작업까지 모두
         if left:

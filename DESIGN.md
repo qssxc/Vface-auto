@@ -87,6 +87,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | `BarList` | 실행 탭 | 표정 확률(빨간 선 = 켜지는 기준), 파라미터 값 |
 | `Preview` + 배지 | 실행·녹화 | 카메라 화면. 배지: REC(rec), MANUAL(warn), NO FACE(faint) |
 | 얼굴 스켈레톤 (`vface/inputs/glyph.py`) | 실행·녹화 미리보기, 방송 썸네일 | VTS·VBridger 입력일 때 카메라 대신 나오는 그림. 캐릭터가 아니라 값 확인용이라 선(윤곽·눈·눈썹·코·입)과 점(눈동자·눈썹 끝·입꼬리)만 그려요. 모양은 `face_shapes`(숫자), 그리기는 `draw_face_glyph` |
+| 작은 창 `MiniWindow` / 트레이 `Tray` (`gui_mini.py`) | 실행 중 | **기본 꺼짐** (설정 → 화면, `ui.mini_window` / `ui.tray`). 작은 창은 실행을 시작할 때 항상 위로 떠요. 둘 다 `_extras_state`로 실행 상태를 받고, 버튼은 메인 창의 `toggle_run` · `worker.command` · `show_main`을 불러요. 트레이를 켜도 창을 닫으면 끝나요 (트레이로 숨지 않아요) |
 | `MotionCard` | 표정·움직임 탭 | 꼬리·귀 움직임 하나 (objectName `mcard`) |
 | `KeyCaptureEdit` | 설정 탭 | 단축키 입력 |
 | 학습 판정 `judge_row(row)` | gui_common | 검증 결과 한 줄 → 좋아요(✓, ok) / 괜찮아요(!, warn) / 더 녹화해 주세요(✗, bad) / 점수 없음. 마법사와 메인 창이 같이 써요. 기준은 `GOOD`(잡아냄 90%↑, 잘못 켜짐 5%↓), `FAIR`(75%↑, 12%↓) |
@@ -117,7 +118,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 |---|---|---|
 | 1 | 테마 기반: `gui_theme.py`, 직접 적은 색 정리, 밝게/어둡게/윈도우 설정 따르기 | ✓ 완료 |
 | 2 | 메인 창 구조: 탭 순서 변경, 녹화·학습 합치기, 방송 녹화를 방송 후보와 합치기, 로그 창 접기(오류 때 펼침), "다음 할 일" 안내 줄 (0.9.8-beta) | ✓ 완료 |
-| 3 | 방송용 작은 창: 항상 위 미니 창, 트레이(시작·멈춤), 실행 옵션 정리 | 할 일 |
+| 3 | 방송용 작은 창: 항상 위 미니 창, 트레이(시작·멈춤). **둘 다 기본 꺼짐** (방송 캡처와 꼬일 수 있어요). 실행 옵션 정리는 아직 | ✓ 완료 (실행 옵션 정리 빼고) |
 | 4 | 문구·결과: 학습 결과를 "좋아요 / 괜찮아요 / 더 녹화해 주세요"로, 설정 바로 저장, 빈 화면 안내 (0.9.9-beta) | ✓ 완료 |
 | 5 | (선택) 방송 후보: 다운로드 폴더의 review.json 자동 찾기 | 할 일 |
 
@@ -126,7 +127,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 
 ## 7. 확인 방법
 - 화면을 바꾸면 이 테스트를 돌려요: `test_gui`, `test_wizard`, `test_wizard_main`, `test_editor`, `test_status`, `test_shutdown`,
-  `test_early_log`, `test_theme`, `test_layout`, `test_friendly` (순서는 tests/README.md).
+  `test_early_log`, `test_theme`, `test_layout`, `test_friendly`, `test_glyph`, `test_mini` (순서는 tests/README.md).
 - 새 파일을 GUI에 추가하면 `tests/test_shutdown.py`의 복사 목록에도 넣어요.
 - 스크린샷을 밝게와 어둡게로 둘 다 확인해요. `test_theme`이 `임시폴더/app_theme/theme_*.png`에, `test_layout`이 `임시폴더/app_layout/layout_*.png`에 저장해요.
 - offscreen 화면에는 한글 글꼴이 없어서 글자가 네모로 보여요. 글자 잘림과 줄바꿈은 실제 윈도우에서 확인하거나,

@@ -72,7 +72,7 @@ theme.apply("purple"); check(theme.current_mode() == "system", "모르는 테마
 
 # 7) GUI 코드에 색을 직접 적지 않았는지 (색은 gui_theme.py에만)
 pat = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b(?![0-9a-fA-F])|setStyleSheet\(")
-for f in ("vts_auto_gui.py", "wizard.py", "editor.py", "gui_common.py"):
+for f in ("vts_auto_gui.py", "wizard.py", "editor.py", "gui_common.py", "gui_mini.py"):
     left = [f"{f}:{i}" for i, line in enumerate((ROOT / f).read_text(encoding="utf-8").splitlines(), 1)
             if pat.search(line)]
     check(not left, f"{f}: 직접 적은 색 없음" + (f" → {left}" if left else ""))

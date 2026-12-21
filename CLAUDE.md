@@ -18,6 +18,7 @@ vts_auto_gui.py   GUI (PySide6, exe: VTSAutoExpression.exe)
 wizard.py         처음 설정 마법사 (연결 → 입력 방식 → 표정 고르기 → 녹화 → 학습)
 editor.py         표정·움직임 탭
 gui_common.py     작업 스레드, 스레드 등록부(종료 시 정리), 쉬운 오류 문구(FRIENDLY), 단축키 입력칸
+gui_mini.py       방송용 작은 창(항상 위)·트레이. 방송 캡처와 꼬일 수 있어서 기본 꺼짐 (config의 ui.mini_window / ui.tray)
 gui_theme.py      화면 색·스타일 (밝게/어둡게/윈도우 설정 따르기, config의 ui.theme). GUI 색은 여기에만 적어요
 vts_auto_expr.py  CLI (exe: vts_auto_cli.exe): record/train/run/stream-record/mine/list/selftest/gui
 vts_core.py       코어 입구(80줄). vface의 모든 것을 다시 내보냄. 바뀌는 값(SOURCE, *_PATH, SOURCE_FACTORY)은
