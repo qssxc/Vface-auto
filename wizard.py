@@ -450,10 +450,36 @@ class RecordPage(Page):
         self.preview.clear_image("입력을 켜는 중…")
         self.ready = False
         self.btn_start.setEnabled(False)
-        self.worker = SessionWorker(lambda: core.RecordSession(cfg), "record")
-        self.worker.snapshot.connect(self._snap)
-        self.worker.failed.connect(self._failed)
-        self.worker.start()
+        self.worker = w = SessionWorker(lambda: core.RecordSession(cfg), "record")
+        w.snapshot.connect(lambda s: self._snap(s) if w is self.worker else None)  # 끈 입력의 늦은 화면은 무시
+        w.failed.connect(self._failed)
+        w.finished.connect(lambda: self._worker_done(w))
+        w.start()
+
+    def _worker_done(self, w):
+        """입력이 끊기거나 오류로 작업이 끝났을 때 (직접 끈 경우는 leave()가 정리해요)."""
+        if w is not self.worker:
+            return
+        self.worker = None
+        was = self.recording or self.count_left
+        self._stop_rec_state()
+        self.btn_start.setEnabled(False)
+        if was:
+            self.big.setText("입력이 끊겨서 녹화가 멈췄어요"); theme.set_tone(self.big, "warn")
+        self.preview.clear_image("입력이 꺼졌어요. 입력을 다시 켜 주세요")
+
+    def _stop_rec_state(self):
+        """녹화·카운트다운을 멈추고 목록·버튼을 다시 쓸 수 있게 해요."""
+        self.timer.stop()
+        self.recording = False
+        self.count_left = 0
+        self.ready = False
+        self.lst.setEnabled(True)
+        if self.steps:
+            name = self.steps[self.cur][0]
+            self.btn_redo.setEnabled(self.counts.get(name, 0) > 0)
+            self.btn_skip.setEnabled(True)
+            self._refresh_list()
 
     def _failed(self, msg):
         self.preview.clear_image("입력을 열 수 없어요")
@@ -463,7 +489,9 @@ class RecordPage(Page):
     def leave(self):
         self.timer.stop()
         if self.worker:
-            self.worker.stop(); self.worker.wait(5000); self.worker = None
+            w, self.worker = self.worker, None
+            w.stop(); w.wait(5000)
+        self._stop_rec_state()
 
     def done(self, name):
         return self.counts.get(name, 0) >= self.target(name)
@@ -565,7 +593,10 @@ class RecordPage(Page):
         name = self.steps[self.cur][0]
         if QMessageBox.question(self, "다시 녹화", f"‘{name}’ 녹화를 지우고 처음부터 다시 할까요?") != QMessageBox.Yes:
             return
-        self.worker.command("discard", name)
+        if self.worker and self.worker.session:
+            self.worker.command("discard", name)
+        else:  # 입력이 꺼져 있으면 파일에서 바로 지워요
+            core.delete_samples([name])
         self.counts[name] = 0
         self._refresh_list(); self._show_progress()
         self.btn_redo.setEnabled(False)

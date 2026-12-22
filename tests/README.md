@@ -27,6 +27,9 @@ python tests/test_friendly.py      # 학습 결과 판정(좋아요/괜찮아요
 python tests/test_run_options.py   # 실행 옵션: [표정 켜고 끄기] 하나로(시작 전·실행 중·단축키), [★ 표시]는 방송 녹화 중에만 (test_webcam_live 다음에)
 python tests/test_mini.py          # 방송용 작은 창·트레이: 기본 꺼짐, 켜면 실행 상태를 따라가고 버튼이 동작하는지
 python tests/test_glyph.py         # 얼굴 스켈레톤 그림: 값에 따른 모양, 썸네일 크기, 얼굴 없음, 테마 색
+python tests/test_record_drop.py   # 녹화 중 입력이 끊겨도 녹화 화면이 멈추지 않고, 다시 켜면 이어서 녹화되는지
+python tests/test_rename_swap.py   # 표정 이름 맞바꾸기에도 녹화가 안 섞이는지, 표정이 32개를 넘어도 키가 겹치지 않는지
+python tests/test_obs.py           # OBS 화면: 인증·스크린샷, 녹화·방송 녹화 화면, 꺼짐/복구, 느릴 때 간격, 비밀번호 저장 (가짜 OBS: mock_obs.py)
 ```
 윈도우에서는 저장소 폴더에 테스트용 가상환경을 따로 만들어 쓰면 편해요 (`.venv-test`, git에는 안 올라가요):
 ```

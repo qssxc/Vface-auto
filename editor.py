@@ -523,7 +523,7 @@ class ExpressionEditor(QWidget):
         for l in new:  # 키 다시 매기기 (기존 키는 가능하면 유지)
             k = str(l.get("key", ""))
             if not k or k in used or k in "mpqs":
-                k = next(c for c in "0123456789abcdefghijklnortuvwxyz" if c not in used)
+                k = core.free_key(used)
             l["key"] = k; used.add(k)
         renamed = {r["orig"].get("name"): r["name"].text().strip() for r in self.labels.rows
                    if r["orig"].get("name") and r["orig"]["name"] != r["name"].text().strip()}
@@ -543,8 +543,7 @@ class ExpressionEditor(QWidget):
         old_det = set(core.detected_labels(self.cfg))
         new_det = set(core.detected_labels(cfg))
         if renamed:
-            for old, newn in renamed.items():
-                core.rename_samples(old, newn)
+            core.rename_samples(renamed)  # 한 번에 바꿔요 (맞바꾼 이름이 섞이지 않게)
         core.save_config(cfg)
         self.cfg = copy.deepcopy(cfg)
         self.dirty = False

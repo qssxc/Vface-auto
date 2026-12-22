@@ -1,6 +1,7 @@
 """문제 보고용 정보."""
 from .inputs.vbridger import INPUT_SNAPSHOT
 from .logs import recent_log
+from .obs import OBS_STATE, load_password
 from .paths import APP_VERSION, FROZEN
 from .samples import sample_counts
 from .streams import list_sessions
@@ -35,6 +36,14 @@ def diagnostics(cfg, vts_state=None):
                  f"표정 on/off {'사용' if cfg.get('triggers_enabled', True) else '안 함'}  |  "
                  f"수동 양보 {'켬' if cfg['manual']['enabled'] else '끔'} {cfg['manual']['hold_sec']}초  |  "
                  f"단축키 {'켬' if cfg['hotkeys'].get('enabled', True) else '끔'}")
+    oc = cfg.get("obs") or {}
+    if oc.get("enabled"):   # 비밀번호는 넣지 않아요
+        st = OBS_STATE
+        lines.append(f"OBS 화면: 켬 · {oc.get('host')}:{oc.get('port')} · 소스 ‘{oc.get('source', '')}’ · "
+                     f"비밀번호 {'있음' if load_password() else '없음'} · 실행 중에도 {'받음' if oc.get('use_in_run') else '안 받음'}"
+                     + (f"  |  최근: {'연결됨' if st.get('connected') else '연결 안 됨'}, 평균 {st.get('avg_ms')}ms, "
+                        f"간격 {st.get('interval')}초, {st.get('frames')}장" + (f", 오류: {st['error']}" if st.get("error") else "")
+                        if st else ""))
     if INPUT_SNAPSHOT:
         sn = INPUT_SNAPSHOT
         lines.append(f"입력 확인 ({sn['source']}, {sn['time']}): VTS 얼굴 인식={sn.get('vts_found')}  값 움직임={sn.get('moving')}")

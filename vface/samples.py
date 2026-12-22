@@ -69,16 +69,20 @@ def delete_samples(labels):
     return removed
 
 
-def rename_samples(old, new):
-    """레이블 이름을 바꾸면 녹화 데이터의 이름도 같이 바꿔요."""
-    if old == new or not paths.DATA_PATH or not paths.DATA_PATH.exists():
+def rename_samples(old, new=None):
+    """레이블 이름을 바꾸면 녹화 데이터의 이름도 같이 바꿔요.
+    rename_samples("a", "b") 또는 rename_samples({"a": "b", "b": "a"}).
+    여러 이름은 한 번에 바꿔요 (하나씩 바꾸면 맞바꾼 두 표정의 녹화가 한 이름으로 합쳐져요)."""
+    mapping = dict(old) if isinstance(old, dict) else {old: new}
+    mapping = {a: b for a, b in mapping.items() if a != b}
+    if not mapping or not paths.DATA_PATH or not paths.DATA_PATH.exists():
         return 0
     with open(paths.DATA_PATH, newline="", encoding="utf-8") as f:
         rows = list(csv.reader(f))
     n = 0
     for r in rows[1:]:
-        if r and r[0] == old:
-            r[0] = new; n += 1
+        if r and r[0] in mapping:
+            r[0] = mapping[r[0]]; n += 1
     with open(paths.DATA_PATH, "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(rows)
     return n
