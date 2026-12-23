@@ -5,7 +5,7 @@ import re
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QMessageBox, QPushButton, QScrollArea, QSlider, QTableWidget, QVBoxLayout, QWidget,
 )
 
@@ -40,7 +40,9 @@ def as_list(a):
 # ----------------------------------------------------------------------------
 class LabelTable(QWidget):
     changed = Signal()
-    COLS = ["이름", "이 표정을 지으면 켤 것", "말하면서도 켜기", "다른 표정과 동시에", "녹화", ""]
+    COLS = ["이름", "이 표정을 지으면 켤 것", "말하면서도 켜기", "다른 표정과 동시에",
+            "켜짐 기준", "꺼짐 기준", "다시 켜기까지(초)", "녹화", ""]
+    TRIG = {"on_threshold": 4, "off_threshold": 5, "cooldown_sec": 6}   # 표정마다 따로 정하는 값 → 열 번호
 
     def __init__(self):
         super().__init__()
@@ -49,14 +51,20 @@ class LabelTable(QWidget):
         self.tbl.setHorizontalHeaderLabels(self.COLS)
         h = self.tbl.horizontalHeader()
         h.setSectionResizeMode(0, QHeaderView.Stretch); h.setSectionResizeMode(1, QHeaderView.Stretch)
-        for c in (2, 3, 4, 5):
+        for c in range(2, len(self.COLS)):
             h.setSectionResizeMode(c, QHeaderView.ResizeToContents)
+        tips = {4: "표정 확률이 이 값을 넘으면 켜져요. 높을수록 확실할 때만 켜져요.",
+                5: "켜진 뒤 확률이 이 값 아래로 내려가면 꺼져요. 켜짐 기준보다 낮아야 해요.",
+                6: "꺼진 뒤 이 시간 동안은 다시 켜지지 않아요. 자꾸 깜빡이면 늘려 보세요."}
+        for c, t in tips.items():
+            self.tbl.horizontalHeaderItem(c).setToolTip(t)
         self.tbl.verticalHeader().hide()
         self.tbl.setSelectionMode(QTableWidget.NoSelection)
         v.addWidget(self.tbl)
         self.rows = []      # [{orig, name, combo, talk, solo, count_lbl}]
         self.choices = []   # [(text, (type, value))]
         self.loaded = False  # VTS 목록을 불러왔는지
+        self.defaults = {"on_threshold": 0.75, "off_threshold": 0.45, "cooldown_sec": 0.0}  # 공통값 (새 표정에 써요)
 
     def set_choices(self, expressions, hotkeys, loaded=True):
         self.loaded = loaded
@@ -121,20 +129,40 @@ class LabelTable(QWidget):
         theme.set_tone(cnt, "ok" if count >= 150 else "warn")
         cnt.setToolTip("녹화된 프레임 수. 150개 이상 권장 (약 5초)")
         rm = QPushButton("삭제")
-        row = {"orig": label, "name": name, "combo": combo, "talk": talk, "solo": solo, "count": cnt}
+        spins = {}
+        for k in self.TRIG:
+            sp = QDoubleSpinBox()
+            if k == "cooldown_sec":
+                sp.setRange(0, 120); sp.setSingleStep(0.5); sp.setDecimals(1)
+            else:
+                sp.setRange(0.05, 1.0); sp.setSingleStep(0.05); sp.setDecimals(2)
+            sp.setValue(float(label.get(k, self.defaults[k])))
+            spins[k] = sp
+        row = {"orig": label, "name": name, "combo": combo, "talk": talk, "solo": solo, "count": cnt, "spins": spins}
         self.rows.append(row)
         self._fill_combo(combo, self.action_key(label))
         self.tbl.setCellWidget(r, 0, name); self.tbl.setCellWidget(r, 1, combo)
         for c, w in ((2, talk), (3, solo)):
             box = QWidget(); hl = QHBoxLayout(box); hl.addWidget(w); hl.setAlignment(Qt.AlignCenter); hl.setContentsMargins(0, 0, 0, 0)
             self.tbl.setCellWidget(r, c, box)
-        self.tbl.setCellWidget(r, 4, cnt); self.tbl.setCellWidget(r, 5, rm)
+        for k, c in self.TRIG.items():
+            self.tbl.setCellWidget(r, c, spins[k])
+        self.tbl.setCellWidget(r, 7, cnt); self.tbl.setCellWidget(r, 8, rm)
         self.tbl.setRowHeight(r, 34)
         rm.clicked.connect(lambda: self.remove_row(row))
-        for sig in (name.textChanged, combo.currentIndexChanged, talk.toggled, solo.toggled):
+        combo.currentIndexChanged.connect(lambda *_: self._trig_enabled(row))
+        self._trig_enabled(row)
+        for sig in (name.textChanged, combo.currentIndexChanged, talk.toggled, solo.toggled) + \
+                tuple(sp.valueChanged for sp in spins.values()):
             sig.connect(lambda *_: self.changed.emit())
         self.changed.emit()
         return row
+
+    def _trig_enabled(self, row):
+        """켤 것이 없는 표정(꼬리·귀 움직임에만 쓰는 표정)은 기준 값을 쓰지 않아요."""
+        on = self._current(row)[0] != "none"
+        for sp in row["spins"].values():
+            sp.setEnabled(on)
 
     def remove_row(self, row):
         i = self.rows.index(row)
@@ -167,6 +195,14 @@ class LabelTable(QWidget):
                     l["action"] = {"type": "expression", "file": val}
                 else:
                     l["action"] = {"type": "hotkey", "name": val, "toggle_off": True}
+            if kind == "none":
+                for k in self.TRIG:
+                    l.pop(k, None)
+            else:
+                vals = {k: round(r["spins"][k].value(), 3) for k in self.TRIG}
+                if vals["off_threshold"] >= vals["on_threshold"]:
+                    return None, f"'{n}': 꺼짐 기준은 켜짐 기준보다 낮아야 해요."
+                l.update(vals)
             if r["talk"].isChecked():
                 l["allow_talking"] = True
             else:
@@ -432,7 +468,9 @@ class ExpressionEditor(QWidget):
         r = QHBoxLayout()
         b = QPushButton("+ 표정 추가"); b.clicked.connect(lambda: self.labels.add_row()); r.addWidget(b)
         r.addWidget(para("<b>다른 표정과 동시에</b>: 체크하지 않은 표정끼리는 한 번에 하나만 켜져요. "
-                         "귀·꼬리 동작처럼 얼굴 표정과 함께 켜져도 되는 것만 체크하세요.", "muted"), 1)
+                         "귀·꼬리 동작처럼 얼굴 표정과 함께 켜져도 되는 것만 체크하세요.<br>"
+                         "<b>켜짐·꺼짐 기준, 다시 켜기까지</b>: 표정마다 따로 정해요. 새 표정은 [설정] 탭의 공통값으로 시작해요. "
+                         "너무 자주 켜지면 켜짐 기준을 올리고, 꺼졌다 바로 다시 켜지면 '다시 켜기까지'를 늘려 보세요.", "muted"), 1)
         l1.addLayout(r)
         v.addWidget(g1, 2)
         g2 = QGroupBox("꼬리·귀 움직임  (켜고 끄기가 아니라, 표정 세기에 따라 계속 움직여요)"); l2 = QVBoxLayout(g2)
@@ -477,6 +515,8 @@ class ExpressionEditor(QWidget):
         ex = [e["file"] for e in info.get("expressions", [])]
         hk = [h["name"] for h in info.get("hotkeys", [])]
         self.labels.set_choices(ex, hk, loaded=bool(info))
+        det = self.cfg.get("detection", {})
+        self.labels.defaults = {k: float(det.get(k, v)) for k, v in self.labels.defaults.items()}
         self.labels.load(self.cfg["labels"], counts if counts is not None else core.sample_counts())
         self.motions.set_driver_choices(self.labels.names(), self._input_names(info))
         motions, notes = core.adapt_motions(self.cfg.get("motions", []), core.SOURCE,

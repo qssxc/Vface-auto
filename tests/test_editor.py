@@ -37,6 +37,12 @@ rows["갸웃"]["solo"].setChecked(True)                    # 고개 기울이기
 new = ed.labels.add_row()
 new["name"].setText("놀람")
 new["combo"].setCurrentIndex(new["combo"].findData("expression|Surprise.exp3.json"))
+# 표정마다 따로: 놀람은 더 확실할 때만, 꺼진 뒤 3초 쉬기
+assert new["spins"]["on_threshold"].value() == core.load_config()["detection"]["on_threshold"], "새 표정은 공통값으로 시작"
+new["spins"]["on_threshold"].setValue(0.85); new["spins"]["cooldown_sec"].setValue(3)
+rows["xd_face"]["spins"]["off_threshold"].setValue(0.9)
+_, err = ed.labels.build(); print("꺼짐≥켜짐 검사:", err); assert err and "xd_face" in err
+rows["xd_face"]["spins"]["off_threshold"].setValue(0.4)
 cards = {c.param.text(): c for c in ed.motions.cards}
 cards["AutoTailWag"].strength.setValue(42); cards["AutoTailWag"].speed.setValue(4); cards["AutoTailWag"].idle.setChecked(False)
 ed.motions._remove(cards["AutoEarPerk"], ask=False)
@@ -53,6 +59,10 @@ for l in cfg["labels"]:
     print("  ", l["key"], l["name"], l.get("group"), l.get("action"), "말하면서" if l.get("allow_talking") else "")
 for m in cfg["motions"]:
     print("  ", {k: m[k] for k in m if k in ("param", "type", "driven_by", "amplitude", "speed_hz", "range", "idle", "attack", "release")})
+lab = {l["name"]: l for l in cfg["labels"]}
+print("표정별 기준:", {n: (l.get("on_threshold"), l.get("off_threshold"), l.get("cooldown_sec")) for n, l in lab.items() if l.get("action")})
+assert lab["놀람"]["on_threshold"] == 0.85 and lab["놀람"]["cooldown_sec"] == 3.0 and lab["xd_face"]["off_threshold"] == 0.4
+assert all("on_threshold" not in l for l in cfg["labels"] if not l.get("action"))
 after = core.sample_counts()
 print("녹화 이름 이동:", before.get("갸웃"), "→ 고개갸웃", after.get("고개갸웃"), "| 갸웃 남음:", after.get("갸웃"))
 core.validate_motions(core.fill_defaults(cfg)); print("motions 검사 통과")

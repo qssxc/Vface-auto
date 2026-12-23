@@ -2,10 +2,12 @@
 import random
 
 from . import paths
-from .features import speech_indices, window_features
+from .features import nominal_fps, speech_indices, window_features, window_frames
 from .logs import AppError, log
 from .motions import detected_labels
 from .paths import MODEL_VERSION
+
+COMPAT_MODEL_VERSIONS = (3, MODEL_VERSION)   # 3: 창 길이를 프레임으로 저장하던 0.9.7 이전 모델
 from .samples import load_segments
 
 
@@ -96,7 +98,9 @@ def split_for_validation(segs, w):
 def train_model(cfg):
     """학습하고 모델을 저장해요. 반환: {"counts", "rows"(검증 표), "labels"}"""
     import joblib
-    w = int(cfg["detection"]["window_frames"])
+    win_sec = float(cfg["detection"]["window_sec"])
+    fps = nominal_fps(cfg)
+    w = window_frames(win_sec, fps)     # 녹화에는 시각이 없어서, 녹화할 때 입력 속도로 프레임 수를 정해요
     mix = bool(cfg["train"]["mix_talking"])
     talk = cfg["talking_label"]
     rng = random.Random(0)
@@ -148,7 +152,7 @@ def train_model(cfg):
         raise AppError("학습할 수 있는 표정이 없어요. 감지할 표정과 neutral을 모두 녹화했는지 확인하세요.")
     paths.SRC_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump({"version": MODEL_VERSION, "detectors": dets, "features": names,
-                 "window": w, "source": paths.SOURCE}, paths.MODEL_PATH)
+                 "window": w, "window_sec": win_sec, "fps": fps, "source": paths.SOURCE}, paths.MODEL_PATH)
     log(f"\n모델 저장 완료 ({len(dets.labels)}개 표정) → {paths.MODEL_PATH}")
     return {"counts": totals, "rows": rows, "labels": dets.labels}
 
@@ -158,8 +162,12 @@ def load_model():
     if not paths.MODEL_PATH.exists():
         raise AppError(f"학습된 모델이 없어요 ({paths.SOURCE} 입력). 먼저 [학습]을 하세요.")
     bundle = joblib.load(paths.MODEL_PATH)
-    if bundle.get("version") != MODEL_VERSION or bundle.get("source") != paths.SOURCE:
+    if bundle.get("version") not in COMPAT_MODEL_VERSIONS or bundle.get("source") != paths.SOURCE:
         raise AppError("이전 버전 모델이에요. [학습]을 다시 하세요. (녹화 데이터는 그대로 쓸 수 있어요)")
+    if bundle.get("version") == 3:
+        # 0.9.7 이전 모델: 창 길이가 프레임 수(30fps 기준)로만 저장돼 있어요 → 초로 바꿔서 그대로 써요
+        bundle.setdefault("fps", 30.0)
+        bundle.setdefault("window_sec", bundle["window"] / bundle["fps"])
     return bundle
 
 

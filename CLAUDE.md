@@ -42,13 +42,17 @@ GUI에서 색을 `"#2e9e5b"`나 `setStyleSheet`로 직접 쓰지 말고 `gui_the
 - 특징: 0.5초(15프레임) 창의 평균+표준편차. 표정별 독립 확률(다중 출력 RandomForest). 말하면서 표정 짓기는
   말하기 샘플의 입 관련 값으로 합성(speech_indices; VBridger는 이름 키워드로).
 - TriggerEngine: 그룹별 하나, 히스테리시스(on 0.75/off 0.45), hold, min_active, 수동 조작 시 그룹 양보(ManualGuard).
+  on/off 기준·쿨다운은 표정(labels[])마다 따로 (없으면 detection 공통값). 시간 값은 모두 초 단위(hold_sec, window_sec,
+  smoothing_sec) — 0.9.7 이전 프레임 값은 config.fill_defaults가 30fps 기준으로 바꿔요. 모델 v3(프레임 창)도 load_model이 이어서 써요.
 - MotionEngine: wag/level, 드라이버 = 레이블 또는 `in:입력값`. 웹캠 전용 값(`bs:`/웹캠 이름)은 `adapt_motions`가
   VTS/VBridger 값으로 변환(BS_TO_VTS, VBridger는 BS_TO_VBRIDGER 범위).
 - VBridger: addedBy에 "vbridger"가 든 커스텀 입력 우선(없으면 다른 플러그인 + 경고), 자기 파라미터 제외,
   Min~Max로 0~1 정규화, VTS 얼굴 인식 대신 값 움직임으로 얼굴 판단(1초), 학습 때 이름 절반 이상 없으면 AppError.
   문제 보고 정보에 INPUT_SNAPSHOT(출력 목록·원래 값·범위) 포함.
 - VTS 플러그인 이름·개발자 이름은 3~32자(plugin_ids가 보정). 기본 개발자 이름 "Vface-auto".
-- 방송 후보 찾기(mining): 에피소드(w/2 지연 보정) → 후보 + 새 패턴(HDBSCAN) → HTML 검토 → review.json → apply.
+- 방송 후보 찾기(mining): 끊김 앞뒤·값 멈춘 구간 버리기 → 시간 창 특징 → 에피소드(w/2 지연 보정, 최대 길이) → 후보 +
+  새 패턴(머리 값 제외, 머리 크게 움직인 구간·방송의 '평소 얼굴' 제외, 새로움 기준은 녹화를 구간 단위로 떼어 잼) →
+  HDBSCAN → 순서(여러 방송 → 1시간당 횟수 상한) → HTML 검토 → review.json → apply.
 
 ## 테스트
 ```

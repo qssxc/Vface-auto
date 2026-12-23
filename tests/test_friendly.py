@@ -99,6 +99,16 @@ check(saved()["detection"]["off_threshold"] != 0.95, "꺼지는 기준 ≥ 켜�
 check("저장하지 못했어요" in w.lbl_settings_state.text() and not alerts, "문제는 알림창 없이 탭 안에 표시")
 w.dsp_off.setValue(0.5); pump(0.9)
 check(saved()["detection"]["off_threshold"] == 0.5, "고치면 바로 저장")
+# 공통 기준을 바꾸면 같은 값을 쓰던 표정만 따라 바뀌고, [표정·움직임] 탭도 새 값으로 (옛 값을 다시 저장하지 않게)
+trig = [l for l in w.cfg["labels"] if l.get("action")]
+c0 = saved(); own = trig[0]["name"]
+next(l for l in c0["labels"] if l["name"] == own)["on_threshold"] = 0.91
+core.save_config(c0); w.reload_config(); pump()
+w.dsp_on.setValue(0.8); pump(0.9)
+on = {l["name"]: l["on_threshold"] for l in saved()["labels"] if l.get("action")}
+check(on[own] == 0.91 and len(on) > 1 and all(v == 0.8 for n, v in on.items() if n != own), f"공통 기준 → 따로 정한 표정은 그대로 {on}")
+shown = {r["name"].text(): round(r["spins"]["on_threshold"].value(), 2) for r in w.editor.labels.rows if r["name"].text() in on}
+check(shown == on and not w.editor.dirty, f"표정·움직임 탭도 새 기준 {shown}")
 # 단축키가 같으면 저장 안 함
 w.txt_hk["pause"].set_combo("<f9>"); w.txt_hk["mark"].set_combo("<f9>"); w._settings_changed(); pump(0.9)
 check(saved()["hotkeys"]["mark"] != "<f9>" and "단축키가 같아요" in w.lbl_settings_state.text(), "같은 단축키 → 저장 안 하고 안내")

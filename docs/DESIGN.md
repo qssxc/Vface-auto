@@ -231,10 +231,13 @@ flowchart LR
 | 장치 | 기본값 | 의미 |
 |---|---|---|
 | 그룹 | `face` | 한 그룹에서는 **하나만** 켜져요. 여러 표정이 동시에 넘으면 확률이 가장 높은 것. |
-| 지수 평활 | `smoothing` 0.5 | 확률이 튀는 걸 줄여요. |
+| 지수 평활 | `smoothing_sec` 0.05 | 확률이 튀는 걸 줄여요 (시간 상수). |
 | 히스테리시스 | 켜기 `on_threshold` 0.75 / 끄기 `off_threshold` 0.45 | 경계에서 깜빡이지 않게. |
-| 연속 프레임 | `hold_frames` 6 | 켜기·끄기 모두 6프레임 연속이어야 해요. |
+| 계속 넘기 | `hold_sec` 0.2 | 켜기·끄기 모두 0.2초 동안 계속 기준을 넘어야 해요. |
+| 쿨다운 | `cooldown_sec` 0 | 꺼진 뒤 이 시간 동안은 다시 켜지 않아요. |
 | 최소 유지 | `min_active_sec` 0.8 | 켜진 뒤 0.8초 안에는 안 꺼져요. |
+
+시간은 모두 초 단위라 입력 속도가 달라도 똑같이 동작해요. 켜기·끄기 기준과 쿨다운은 표정마다 따로 정할 수 있어요 (`labels[]`). 공통값을 바꾸면, 예전 공통값을 그대로 쓰던 표정만 같이 바뀌어요 (`apply_common_triggers`).
 
 ### 7.2 ActionRunner
 - 레이블의 `action`(하나 또는 목록): `{"type":"expression","file":…,"fade":0.25}` 또는 `{"type":"hotkey","name"|"id":…,"toggle_off":true}`.
@@ -268,7 +271,7 @@ GUI 버튼과 전역 단축키는 세션의 **명령 큐**에 넣고, 세션이 
 ## 8. 방송 후보 찾기 (mining)
 
 1. **기준 만들기**: 학습 데이터로 특징 정규화(StandardScaler)와 최근접 거리 모델을 만들어요. 학습/검증 구간의 거리 분포에서 `novelty_percentile`(99%)을 "새로운 얼굴" 기준으로 써요.
-2. **표정 에피소드**: 녹화 프레임마다 표정 확률을 구하고, `episode_on`(0.3)을 넘는 구간을 `episode_keep`·`min_frames`·`max_gap`으로 이어 붙여요.
+2. **표정 에피소드**: 녹화 프레임마다 표정 확률을 구하고, `episode_on`(0.3)을 넘는 구간을 `episode_keep`·`min_sec`·`max_gap_sec`으로 이어 붙여요.
    시간 창은 실제보다 **약 w/2(7프레임) 늦게** 켜지고 꺼지므로, 구간을 그만큼 앞으로 당겨요.
 3. **새 패턴**: 아는 표정 근처가 아니고 기준 거리보다 먼 구간을 모아 **HDBSCAN**으로 묶어요 (`min_cluster_size` 3, 최대 `max_clusters` 12).
 4. **★ 표시**: 위에서 안 잡힌 표시 지점 주변(−0.5초~+1.5초)도 후보로 넣어요.
@@ -285,9 +288,9 @@ GUI 버튼과 전역 단축키는 세션의 **명령 큐**에 넣고, 세션이 
 |---|---|
 | `input` | `source`(vts/vbridger/webcam), `vts_fps`, 뺄 접두어, VBridger 옵션 |
 | `vts` | `host`, `port`, `plugin_name`, `plugin_developer` (3~32자, 벗어나면 기본값 "Auto Expression"/"Vface-auto") |
-| `labels[]` | `key`, `name`, `group`(기본 face), `allow_talking`, `action`, `trigger` |
+| `labels[]` | `key`, `name`, `group`(기본 face), `allow_talking`, `action`, `trigger`, 표정별 `on_threshold`·`off_threshold`·`cooldown_sec` |
 | `talking_label` | 말하기 레이블 이름 (기본 `talking`) |
-| `detection` | 7.1의 값들 + `window_frames` 15 |
+| `detection` | 7.1의 값들 + `window_sec` 0.5 |
 | `train` | `mix_talking` |
 | `manual` | `enabled`, `hold_sec`, `poll_sec` |
 | `hotkeys` | `enabled`, `pause`, `mark`, `release_all`, `toggle_triggers` (pynput 형식) |

@@ -30,9 +30,12 @@ def diagnostics(cfg, vts_state=None):
     labels = [(l['name'], l.get('group'), (l.get('action') or {}).get('type') if isinstance(l.get('action'), dict) else
                ('여러 개' if l.get('action') else None)) for l in cfg['labels']]
     lines.append(f"표정 설정: {labels}")
+    lines.append("표정별 기준 (켜짐/꺼짐/쿨다운초): " + ", ".join(
+        f"{l['name']}={l.get('on_threshold')}/{l.get('off_threshold')}/{l.get('cooldown_sec')}"
+        for l in cfg["labels"] if l.get("action")))
     lines.append(f"움직임: {[(m.get('param'), m.get('type'), m.get('driven_by')) for m in cfg.get('motions', [])]}")
     d = cfg["detection"]
-    lines.append(f"감지: 켜짐 {d['on_threshold']} / 꺼짐 {d['off_threshold']} / 연속 {d['hold_frames']} / 유지 {d['min_active_sec']}  |  "
+    lines.append(f"감지: 켜짐 {d['on_threshold']} / 꺼짐 {d['off_threshold']} / 연속 {d['hold_sec']}초 / 유지 {d['min_active_sec']}  |  "
                  f"표정 on/off {'사용' if cfg.get('triggers_enabled', True) else '안 함'}  |  "
                  f"수동 양보 {'켬' if cfg['manual']['enabled'] else '끔'} {cfg['manual']['hold_sec']}초  |  "
                  f"단축키 {'켬' if cfg['hotkeys'].get('enabled', True) else '끔'}")

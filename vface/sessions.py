@@ -5,7 +5,8 @@ import time
 
 from . import paths
 from .actions import ActionRunner, ManualGuard
-from .features import OnlineWindow
+from .config import trigger_settings
+from .features import OnlineWindow, smoothing_alpha
 from .hotkeys import GlobalHotkeys
 from .inputs import open_source
 from .logs import AppError, log
@@ -164,8 +165,8 @@ class LiveSession(_BaseSession):
         if not groups and not self.pranges:
             raise AppError("켜고 끌 표정도, 움직일 파라미터(motions)도 없어요. 설정을 확인하세요.")
         self.triggers_on = bool(groups) and not params_only and bool(cfg.get("triggers_enabled", True))
-        self.engine = TriggerEngine(groups, cfg["detection"])
-        self.window = OnlineWindow(bundle["window"])
+        self.engine = TriggerEngine(groups, cfg["detection"], trigger_settings(cfg))
+        self.window = OnlineWindow(bundle["window_sec"])
         self.src = None
         self.vts = None
         self.hk = None
@@ -251,9 +252,9 @@ class LiveSession(_BaseSession):
             self.window.clear()
             raw, inputs = None, {}
         else:
-            raw = predict_all(self.dets, self.window.push(feat))
+            raw = predict_all(self.dets, self.window.push(feat, now))
             inputs = dict(zip(self.names, feat))
-        a = self.cfg["detection"]["smoothing"]
+        a = smoothing_alpha(float(self.cfg["detection"]["smoothing_sec"]), dt)
         for l in self.disp:
             self.disp[l] = a * (raw or {}).get(l, 0.0) + (1 - a) * self.disp[l]
 
@@ -278,7 +279,8 @@ class LiveSession(_BaseSession):
                 "active": self.engine.active_labels(), "blocked": blocked, "values": values,
                 "pranges": self.pranges, "paused": self.paused, "triggers_on": self.triggers_on,
                 "logging": self.logger is not None, "marks": self.logger.marks if self.logger else 0,
-                "fps": self.fps, "on_threshold": self.cfg["detection"]["on_threshold"]}
+                "fps": self.fps, "on_threshold": self.cfg["detection"]["on_threshold"],
+                "on_thresholds": dict(self.engine.on_th)}
 
     def close(self):
         if self.closed:

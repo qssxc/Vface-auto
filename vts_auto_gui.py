@@ -62,11 +62,12 @@ class BarList(QWidget):
             p.setPen(Qt.NoPen); p.setBrush(theme.qc("track"))
             p.drawRoundedRect(x0, y + 3, bw, 14, 4, 4)
             if self.mode == "prob":
-                _, v, color, note = r
+                _, v, color, note = r[:4]
+                th = r[4] if len(r) > 4 and r[4] is not None else self.threshold   # 표정마다 다른 켜짐 기준
                 p.setBrush(theme.qc(color))
                 p.drawRoundedRect(x0, y + 3, int(bw * max(0, min(1, v))), 14, 4, 4)
-                if self.threshold is not None:
-                    tx = x0 + int(bw * self.threshold)
+                if th is not None:
+                    tx = x0 + int(bw * th)
                     p.setPen(theme.qc("threshold")); p.drawLine(tx, y, tx, y + 20)
                 p.setPen(theme.qc("body"))
                 p.drawText(x0 + bw + 6, y, 64, 20, Qt.AlignVCenter, note or f"{v * 100:.0f}%")
@@ -450,12 +451,12 @@ class MainWindow(QMainWindow):
         v.addLayout(r)
         return w
 
-    SENS = [  # (켜지는 기준, 꺼지는 기준, 연속 프레임, 최소 유지초, 설명)
-        (0.88, 0.55, 10, 1.2, "아주 둔하게: 표정을 확실하게 지을 때만 켜져요. 오발동이 거의 없어요."),
-        (0.82, 0.50, 8, 1.0, "둔하게: 오발동이 적은 편이에요. 가끔 표정을 놓칠 수 있어요."),
-        (0.75, 0.45, 6, 0.8, "보통 (추천): 대부분 잘 맞아요."),
-        (0.65, 0.40, 4, 0.6, "민감하게: 살짝만 지어도 켜져요. 가끔 다른 얼굴에도 켜질 수 있어요."),
-        (0.55, 0.35, 3, 0.5, "아주 민감하게: 빨리 반응하지만 오발동이 늘어요."),
+    SENS = [  # (켜지는 기준, 꺼지는 기준, 계속 넘어야 하는 시간(초), 최소 유지초, 설명)
+        (0.88, 0.55, 0.33, 1.2, "아주 둔하게: 표정을 확실하게 지을 때만 켜져요. 오발동이 거의 없어요."),
+        (0.82, 0.50, 0.27, 1.0, "둔하게: 오발동이 적은 편이에요. 가끔 표정을 놓칠 수 있어요."),
+        (0.75, 0.45, 0.2, 0.8, "보통 (추천): 대부분 잘 맞아요."),
+        (0.65, 0.40, 0.13, 0.6, "민감하게: 살짝만 지어도 켜져요. 가끔 다른 얼굴에도 켜질 수 있어요."),
+        (0.55, 0.35, 0.1, 0.5, "아주 민감하게: 빨리 반응하지만 오발동이 늘어요."),
     ]
 
     def _tab_settings(self):
@@ -480,6 +481,8 @@ class MainWindow(QMainWindow):
         self.lbl_sens = note(""); gv.addWidget(self.lbl_sens)
         self.sld_sens.valueChanged.connect(self._sens_changed)
         self.sld_sens.sliderReleased.connect(lambda: self._sens_changed(self.sld_sens.value()))  # 같은 칸에 놓아도 적용
+        gv.addWidget(note("여기는 모든 표정의 공통값이에요. 표정마다 따로 정하려면 [① 표정·움직임] 탭에서 바꾸세요. "
+                          "공통값과 같은 값을 쓰던 표정은 같이 바뀌어요."))
         left.addWidget(g)
         g = QGroupBox("VTS에서 직접 바꿀 때"); f = QFormLayout(g)
         self.chk_manual = QCheckBox("내가 VTS에서 표정을 직접 바꾸면 잠시 손 떼기")
@@ -557,13 +560,17 @@ class MainWindow(QMainWindow):
         right.addWidget(g)
         g = QGroupBox("고급: 감지 숫자  (민감도 슬라이더가 이 값을 바꿔요)"); f = QFormLayout(g)
         self.dsp_on = QDoubleSpinBox(); self.dsp_off = QDoubleSpinBox(); self.dsp_smooth = QDoubleSpinBox(); self.dsp_min = QDoubleSpinBox()
-        for d in (self.dsp_on, self.dsp_off, self.dsp_smooth):
+        for d in (self.dsp_on, self.dsp_off):
             d.setRange(0.05, 1.0); d.setSingleStep(0.05)
+        self.dsp_smooth.setRange(0, 1.0); self.dsp_smooth.setSingleStep(0.01); self.dsp_smooth.setDecimals(3)
         self.dsp_min.setRange(0, 10); self.dsp_min.setSingleStep(0.1)
-        self.spn_hold = QSpinBox(); self.spn_hold.setRange(1, 60)
-        f.addRow("켜지는 기준", self.dsp_on); f.addRow("꺼지는 기준", self.dsp_off); f.addRow("연속 프레임", self.spn_hold)
-        f.addRow("최소 유지(초)", self.dsp_min); f.addRow("평활화 (1=없음)", self.dsp_smooth)
-        for d in (self.dsp_on, self.dsp_off, self.spn_hold, self.dsp_min):
+        self.dsp_hold = QDoubleSpinBox(); self.dsp_hold.setRange(0.0, 3.0); self.dsp_hold.setSingleStep(0.05)
+        self.dsp_cool = QDoubleSpinBox(); self.dsp_cool.setRange(0, 120); self.dsp_cool.setSingleStep(0.5)
+        f.addRow("켜지는 기준", self.dsp_on); f.addRow("꺼지는 기준", self.dsp_off)
+        f.addRow("계속 넘어야 켜지고 꺼짐(초)", self.dsp_hold)
+        f.addRow("최소 유지(초)", self.dsp_min); f.addRow("꺼진 뒤 다시 켜기까지 쉼(초)", self.dsp_cool)
+        f.addRow("값 부드럽게(초, 0=없음)", self.dsp_smooth)
+        for d in (self.dsp_on, self.dsp_off, self.dsp_hold, self.dsp_min):
             d.valueChanged.connect(self._sens_from_numbers)
         right.addWidget(g)
         g = QGroupBox("고급: config.json 직접 편집"); gl = QVBoxLayout(g)
@@ -580,7 +587,7 @@ class MainWindow(QMainWindow):
         self._save_timer.timeout.connect(self.save_settings)
         for sig in (self.cmb_source.currentIndexChanged, self.spn_cam.valueChanged, self.spn_vfps.valueChanged,
                     self.txt_host.textChanged, self.spn_port.valueChanged,
-                    self.dsp_on.valueChanged, self.dsp_off.valueChanged, self.spn_hold.valueChanged,
+                    self.dsp_on.valueChanged, self.dsp_off.valueChanged, self.dsp_hold.valueChanged, self.dsp_cool.valueChanged,
                     self.dsp_min.valueChanged, self.dsp_smooth.valueChanged, self.chk_manual.toggled,
                     self.dsp_manual.valueChanged, self.chk_hk.toggled,
                     self.chk_obs.toggled, self.chk_obs_run.toggled, self.txt_obs_host.textChanged,
@@ -691,14 +698,14 @@ class MainWindow(QMainWindow):
             return
         on, off, hold, mn, desc = self.SENS[i]
         self._sens_sync = True
-        self.dsp_on.setValue(on); self.dsp_off.setValue(off); self.spn_hold.setValue(hold); self.dsp_min.setValue(mn)
+        self.dsp_on.setValue(on); self.dsp_off.setValue(off); self.dsp_hold.setValue(hold); self.dsp_min.setValue(mn)
         self._sens_sync = False
         self.lbl_sens.setText(desc)
 
     def _sens_from_numbers(self, *_):
         if getattr(self, "_sens_sync", False):
             return
-        cur = (round(self.dsp_on.value(), 2), round(self.dsp_off.value(), 2), self.spn_hold.value(), round(self.dsp_min.value(), 2))
+        cur = (round(self.dsp_on.value(), 2), round(self.dsp_off.value(), 2), round(self.dsp_hold.value(), 2), round(self.dsp_min.value(), 2))
         match = next((i for i, p in enumerate(self.SENS) if (p[0], p[1], p[2], p[3]) == cur), None)
         self._sens_sync = True
         if match is not None:
@@ -781,8 +788,8 @@ class MainWindow(QMainWindow):
         self.chk_triggers.blockSignals(True)
         self.chk_triggers.setChecked(bool(c.get("triggers_enabled", True)))
         self.chk_triggers.blockSignals(False)
-        self.dsp_on.setValue(d["on_threshold"]); self.dsp_off.setValue(d["off_threshold"]); self.spn_hold.setValue(d["hold_frames"])
-        self.dsp_min.setValue(d["min_active_sec"]); self.dsp_smooth.setValue(d["smoothing"])
+        self.dsp_on.setValue(d["on_threshold"]); self.dsp_off.setValue(d["off_threshold"]); self.dsp_hold.setValue(d["hold_sec"])
+        self.dsp_min.setValue(d["min_active_sec"]); self.dsp_smooth.setValue(d["smoothing_sec"]); self.dsp_cool.setValue(d["cooldown_sec"])
         self.chk_manual.setChecked(bool(c["manual"]["enabled"])); self.dsp_manual.setValue(float(c["manual"]["hold_sec"]))
         self.chk_hk.setChecked(bool(c["hotkeys"].get("enabled", True)))
         mode = c.get("ui", {}).get("theme", "system")
@@ -1121,10 +1128,11 @@ class MainWindow(QMainWindow):
         for g, members in s["groups"].items():
             for l in members:
                 p = s["trigger_probs"][l]
+                th = s.get("on_thresholds", {}).get(l)
                 if g in bgroups:
-                    rows.append((f"{l}  [{g}]", p, "bar_block", "양보 중"))
+                    rows.append((f"{l}  [{g}]", p, "bar_block", "양보 중", th))
                 else:
-                    rows.append((f"{l}  [{g}]", p, "bar_active" if l in s["active"] else "bar", None))
+                    rows.append((f"{l}  [{g}]", p, "bar_active" if l in s["active"] else "bar", None, th))
         shown = {l for m in s["groups"].values() for l in m}
         for l, p in s["probs"].items():
             if l not in shown:
@@ -1243,11 +1251,17 @@ class MainWindow(QMainWindow):
         c["camera"] = self.spn_cam.value(); c["input"]["vts_fps"] = self.spn_vfps.value()
         c["vts"]["host"] = self.txt_host.text().strip() or "localhost"; c["vts"]["port"] = self.spn_port.value()
         d = c["detection"]
+        old = {k: float(d[k]) for k in core.TRIGGER_KEYS}
         d["on_threshold"], d["off_threshold"] = round(self.dsp_on.value(), 3), round(self.dsp_off.value(), 3)
-        d["hold_frames"], d["min_active_sec"], d["smoothing"] = self.spn_hold.value(), round(self.dsp_min.value(), 2), round(self.dsp_smooth.value(), 3)
+        d["hold_sec"], d["min_active_sec"] = round(self.dsp_hold.value(), 3), round(self.dsp_min.value(), 2)
+        d["smoothing_sec"], d["cooldown_sec"] = round(self.dsp_smooth.value(), 3), round(self.dsp_cool.value(), 2)
         problem = None
         if d["off_threshold"] >= d["on_threshold"]:
             problem = "꺼지는 기준은 켜지는 기준보다 낮아야 해요."
+        else:
+            bad = core.apply_common_triggers(c, old)
+            if bad:
+                problem = f"'{bad}' 표정은 꺼지는 기준이 켜지는 기준보다 높아져요. [① 표정·움직임] 탭에서 그 표정 값을 먼저 바꿔 주세요."
         c["manual"]["enabled"], c["manual"]["hold_sec"] = self.chk_manual.isChecked(), self.dsp_manual.value()
         c["hotkeys"]["enabled"] = self.chk_hk.isChecked()
         c.setdefault("ui", {})["theme"] = self.cmb_theme.currentData()
@@ -1277,9 +1291,11 @@ class MainWindow(QMainWindow):
             self.error(str(e)); return False
         self.rec_shim.cfg = copy.deepcopy(self.cfg)
         self.txt_json.setPlainText(core.CONFIG_PATH.read_text(encoding="utf-8"))
+        # 공통 기준을 바꾸면 표정마다의 값도 같이 바뀌어요 → [① 표정·움직임] 탭이 옛 값을 다시 저장하지 않게 새로 읽어요
+        common_changed = any(abs(old[k] - float(self.cfg["detection"][k])) > 1e-6 for k in core.TRIGGER_KEYS)
+        if (src_changed or common_changed) and not self.editor.dirty:
+            self.editor.load(self.cfg)
         if src_changed:
-            if not self.editor.dirty:
-                self.editor.load(self.cfg)
             self.train_result = None
         self.refresh_all()
         state.setText(theme.span("✓ 저장했어요", "ok") + (" — 이 입력 방식으로 다시 녹화·학습해 주세요." if src_changed else ""))
