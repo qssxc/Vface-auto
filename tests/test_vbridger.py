@@ -1,6 +1,6 @@
 """VBridger 입력: VTS 커스텀 입력 읽기 · 범위 정규화 · 자기 파라미터 제외 · 값 움직임으로 얼굴 판단
 · 출력 이름이 바뀌면 안내 · 녹화 → 학습 → 실행 · 문제 보고 정보"""
-import json, math, threading, time
+import json, math, time
 from helpers import *
 from mock_vts import MockVTS
 
@@ -13,7 +13,8 @@ VB_RANGE = {n: (lo, hi) for n, lo, hi in VB}
 
 
 def vb_raw(state, t):
-    v = {"FaceAngleX": 6 * math.sin(t * .7), "FaceAngleY": 3 * math.sin(t * .4), "FaceAngleZ": rng.normal(0, 1),
+    # 고개는 녹화 한 번(2.4초)에 한 바퀴 넘게 움직여요. 더 느리면 표정마다 고개 각도가 한쪽으로 쏠려 학습돼서 결과가 매번 달라져요.
+    v = {"FaceAngleX": 6 * math.sin(t * 5), "FaceAngleY": 3 * math.sin(t * 3.5), "FaceAngleZ": rng.normal(0, 1),
          "EyeOpenLeft": 1 + rng.normal(0, .04), "EyeOpenRight": 1 + rng.normal(0, .04),
          "MouthSmile": .1 + rng.normal(0, .05), "MouthOpen": abs(rng.normal(0, .02)), "JawOpen": abs(rng.normal(0, .02)),
          "MouthPuckerWiden": rng.normal(0, .05), "BrowInnerUp": abs(rng.normal(0, .03)), "BrowLeftY": rng.normal(0, .05),
@@ -37,8 +38,6 @@ cfg["input"] = {"source": "vbridger", "vts_fps": 50}
 cfg["motions"][2]["driven_by"] = "in:CheekPuffC"
 cfg["manual"] = {"enabled": False}
 cfg["hotkeys"] = {"enabled": False}
-# 합성 데이터라 확률이 0.7~0.8에 걸쳐서 기준 0.75면 가끔 안 켜져요. 여기서는 흐름만 확인하므로 기준을 낮춰요.
-cfg["detection"]["on_threshold"] = 0.65
 setup_app("/tmp/app_vbridger", cfg)
 cfg = core.load_config()
 assert core.SOURCE == "vbridger" and core.SRC_DIR.name == "vbridger"
@@ -133,34 +132,45 @@ assert (core.SRC_DIR / "samples.csv").exists()
 r = core.train_model(cfg)
 print("학습:", r["counts"])
 
-plan = [("n", 1.5), ("smile", 2.5), ("n", 1.5), ("talk+smile", 2.5), ("n", 1.5), ("pout", 3.0), ("n", 1)]
-log_states = []
+plan = [("n", 2.0), ("smile", 2.5), ("n", 2.0), ("talk+smile", 2.5), ("n", 2.0), ("pout", 3.0), ("n", 2.0)]
+WANT = {"smile": "big_smile", "talk+smile": "big_smile", "pout": "pout"}
+# 표정은 0.5초 창으로 보고 0.2초 이어져야 바뀌어서, 짓고 나서 켜질 때까지와 그만둔 뒤 꺼질 때까지 조금 걸려요.
+# 그 시간을 '잘못 켜짐'으로 세지 않게, 켜지는 시간 · 꺼지는 시간 · 그 밖의 잘못 켜짐을 따로 재요.
+# 시간은 받은 프레임으로 세요: 컴퓨터가 바빠서 멈춰도 프레임 사이는 GAP초까지만 세요 (평소 간격은 0.05초쯤).
+ON_MAX, OFF_MAX, GAP = 1.5, 1.0, 0.1
 
-
-def driver():
-    for st, sec in plan:
-        STATE["s"] = st; time.sleep(sec)
-    STATE["s"] = "END"
-
-
-threading.Thread(target=driver, daemon=True).start()
 sess = core.LiveSession(cfg, hotkeys=False)
-while STATE["s"] != "END":
-    s = sess.step()
-    if s:
-        log_states.append((STATE["s"], tuple(s["active"]), s["face"]))
+segs = []           # [(상태, [(지은 뒤 흐른 시간, 켜진 표정)])]
+limit = time.monotonic() + 90
+for st, sec in plan:
+    STATE["s"] = st
+    seg, el, prev = [], 0.0, time.monotonic()
+    while el < sec:
+        assert time.monotonic() < limit, "실행이 너무 오래 걸려요"
+        s = sess.step()
+        if s:
+            now = time.monotonic()
+            el += min(now - prev, GAP); prev = now
+            assert s["face"], "VTS 얼굴 인식이 꺼져 있어도 계속 동작"
+            seg.append((el, tuple(s["active"])))
+    segs.append((st, seg))
 sess.close()
 
-
-def active_in(st, lab):
-    xs = [lab in a for s, a, _ in log_states if s == st]
-    return sum(xs) / max(1, len(xs))
-
-
-print(f"웃음 중 big_smile 켜짐 {active_in('smile', 'big_smile'):.0%} · 말하며 웃기 {active_in('talk+smile', 'big_smile'):.0%} "
-      f"· 입 내밀기 중 pout {active_in('pout', 'pout'):.0%} · 무표정 중 big_smile {active_in('n', 'big_smile'):.0%}")
-assert all(f for _, _, f in log_states), "VTS 얼굴 인식이 꺼져 있어도 계속 동작"
-assert active_in("smile", "big_smile") > .5 and active_in("pout", "pout") > .4 and active_in("n", "big_smile") < .15
+for st, seg in segs:
+    if st in WANT:
+        lab = WANT[st]
+        on = next((t for t, a in seg if lab in a), None)
+        after = [lab in a for t, a in seg if on is not None and t >= on]
+        # 막 바뀐 직후에는 앞 표정이 남아 있을 수 없어요 (사이에 무표정이 있어요)
+        stray = [(round(t, 2), a) for t, a in seg if set(a) - {lab}]
+        print(f"{st}: {lab} 켜지기까지 {on if on is None else round(on, 2)}초, 그 뒤 켜져 있던 비율 {sum(after) / max(1, len(after)):.0%}")
+        assert on is not None and on < ON_MAX, f"{st}: {lab}이(가) {ON_MAX}초 안에 켜지지 않았어요 ({on})"
+        assert sum(after) / len(after) > .8, f"{st}: {lab}이(가) 켜졌다가 금방 꺼졌어요"
+        assert not stray, f"{st}: 다른 표정이 잘못 켜졌어요: {stray[:5]}"
+    else:
+        off = max((t for t, a in seg if a), default=0.0)
+        print(f"무표정: 앞 표정이 꺼지기까지 {off:.2f}초")
+        assert off < OFF_MAX, f"무표정인데 {off:.2f}초에도 켜져 있어요"
 assert "AutoTailWag" in vts.params
 # 실행 중 VTS 커스텀 목록에 자기 파라미터(AutoTailWag 등)가 생겨도 입력으로 안 들어감
 info = core.check_vts(cfg)
