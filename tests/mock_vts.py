@@ -1,6 +1,16 @@
 """가짜 VTube Studio API 서버 (상태 유지: 표정 on/off, 핫키, 파라미터, 이벤트, 트래킹 입력값)."""
 import asyncio, json, threading, time
 
+# VTS 기본 입력 이름 (VTS 위키의 VTS Model Settings · Hand Tracking · Lipsync). 커스텀 입력은 이 이름을 쓸 수 없어요.
+DEFAULT_INPUTS = set("""FaceAngleX FaceAngleY FaceAngleZ FacePositionX FacePositionY FacePositionZ MouthSmile MouthOpen MouthX
+    Brows BrowLeftY BrowRightY EyeOpenLeft EyeOpenRight EyeLeftX EyeLeftY EyeRightX EyeRightY CheekPuff TongueOut FaceAngry
+    MousePositionX MousePositionY VoiceVolume VoiceFrequency VoiceVolumePlusMouthOpen VoiceFrequencyPlusMouthSmile
+    VoiceA VoiceI VoiceU VoiceE VoiceO VoiceSilence BothHandsFound HandDistance""".split()) | {
+    f"Hand{side}{n}" for side in ("Left", "Right") for n in
+    ("Found", "PositionX", "PositionY", "PositionZ", "AngleX", "AngleZ", "Open",
+     "Finger_1_Thumb", "Finger_2_Index", "Finger_3_Middle", "Finger_4_Ring", "Finger_5_Pinky")}
+
+
 class MockVTS:
     def __init__(self, port=8001):
         self.port = port
@@ -65,14 +75,21 @@ class MockVTS:
                         "hotkeyAction": h.get("type"), "hotkeyFile": h.get("file", ""), "hotkeyTriggeredByAPI": True})
             elif mt == "EventSubscriptionRequest":
                 self.subs.append((ws, data["eventName"])); d = {"subscribedEventCount": 1, "subscribedEvents": [data["eventName"]]}
-            elif mt == "ParameterCreationRequest": self.params[data["parameterName"]] = data; d = {"parameterName": data["parameterName"]}
+            elif mt == "ParameterCreationRequest":
+                if data["parameterName"] in DEFAULT_INPUTS:   # 실제 VTS처럼 기본 입력 이름은 거부 (CustomParamDefaultParamNameNotAllowed)
+                    await ws.send(json.dumps({"apiName": "VTubeStudioPublicAPI", "requestID": m["requestID"],
+                        "messageType": "APIError", "data": {"errorID": 354, "message": "Default parameter names are not allowed."}}))
+                    continue
+                self.params[data["parameterName"]] = data; d = {"parameterName": data["parameterName"]}
             elif mt == "InjectParameterDataRequest": self.injects.append({p["id"]: p["value"] for p in data["parameterValues"]})
             elif mt == "InputParameterListRequest":
-                vals = self.inputs()
+                vals, made = self.inputs(), self.custom()
+                clash = [p["name"] for p in made if p["name"] in DEFAULT_INPUTS]
+                assert not clash, f"테스트 오류: 실제 VTS에서는 기본 입력 이름으로 커스텀 입력을 만들 수 없어요: {clash}"
                 own = [{"name": k, "addedBy": self.plugin_name, "value": self.injects[-1].get(k, 0) if self.injects else 0,
                         "min": v.get("min", 0), "max": v.get("max", 1), "defaultValue": v.get("defaultValue", 0)}
                        for k, v in self.params.items()]
-                d = {"modelLoaded": True, "customParameters": [dict(p, defaultValue=p.get("defaultValue", 0)) for p in self.custom()] + own,
+                d = {"modelLoaded": True, "customParameters": [dict(p, defaultValue=p.get("defaultValue", 0)) for p in made] + own,
                      "defaultParameters": [{"name": k, "addedBy": "VTube Studio", "value": v, "min": -1, "max": 1, "defaultValue": 0} for k, v in vals.items()]}
             elif mt == "FaceFoundRequest": d = {"found": self.face_found}
             elif mt == "APIStateRequest": d = {"active": True, "vTubeStudioVersion": "1.28.15", "currentSessionAuthenticated": False}

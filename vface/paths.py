@@ -29,10 +29,12 @@ SRC_DIR = DATA_PATH = MODEL_PATH = STREAMS_DIR = MINE_DIR = APPLIED_PATH = None
 
 
 def use_source(source):
-    """입력 소스마다 학습 데이터·모델·방송 녹화를 따로 둬요 (값의 종류가 달라서 섞을 수 없어요)."""
+    """입력 소스마다 학습 데이터·모델·방송 녹화를 따로 둬요 (값의 종류가 달라서 섞을 수 없어요).
+    고른 폴더에 지금과 섞을 수 없는 예전 VBridger 녹화가 있으면 이름을 바꿔 따로 둬요."""
     global SOURCE, SRC_DIR, DATA_PATH, MODEL_PATH, STREAMS_DIR, MINE_DIR, APPLIED_PATH
     from .inputs import SOURCES          # 순환 import를 피하려고 여기서
     from .logs import AppError
+    from .samples import set_aside_old_vbridger
     if source not in SOURCES:
         raise AppError(f"input.source는 {list(SOURCES)} 중 하나여야 해요: {source!r}")
     SOURCE = source
@@ -42,6 +44,7 @@ def use_source(source):
     STREAMS_DIR = SRC_DIR / "streams"
     MINE_DIR = SRC_DIR / "mine"
     APPLIED_PATH = MINE_DIR / "applied.json"
+    set_aside_old_vbridger()
 
 
 def migrate_layout():

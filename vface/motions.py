@@ -64,19 +64,14 @@ BS_TO_VTS = {
 }
 
 
-# VBridger 기본 출력은 Min~Max로 0~1 정규화돼서 들어와요. 범위가 VTS와 다른 것만 따로 적어요.
-#   EyeOpen = 1 − eyeBlink + eyeWide/2 (0~1.5) → ÷1.5,  MouthX (−1~1) → (x+1)/2
-BS_TO_VBRIDGER = {
-    "eyeWideLeft": (2 / 3, 1 / 3), "eyeWideRight": (2 / 3, 1 / 3),
-    "eyeBlinkLeft": (2 / 3, -2 / 3), "eyeBlinkRight": (2 / 3, -2 / 3),
-    "eyeSquintLeft": (2 / 3, -1 / 3), "eyeSquintRight": (2 / 3, -1 / 3),
-    "mouthLeft": (0.5, -0.5), "mouthRight": (0.5, 0.5),
-}
+# VBridger도 이 값들은 VTS 기본 입력에 넣어요. VTS가 직접 잴 때와 범위가 다른 것만 따로 적어요.
+#   VBridger 설명서의 예: EyeOpen = 1 − eyeBlink + eyeWide/2 (0~1.5)
+BS_TO_VBRIDGER = {"eyeWideLeft": (1.0, 0.5), "eyeWideRight": (1.0, 0.5)}
 
 
 def adapt_motions(motions, source=None, names=None):
     """웹캠이 아닌 입력에서 웹캠 전용 값(bs:이름)을 쓰는 움직임을 그 입력의 값(in:이름)으로 바꿔요.
-    VBridger: 같은 이름(대소문자 무시)의 출력이 있으면 그대로, 없으면 VTS 이름으로.
+    VBridger: 같은 이름(대소문자 무시)의 커스텀 값(0~1)이 있으면 그대로, 없으면 VTS 기본 값으로.
     반환: (바뀐 motions, 안내 문구 목록). 원본은 건드리지 않아요."""
     import copy as _copy
     source = source or paths.SOURCE

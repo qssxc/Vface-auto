@@ -6,10 +6,17 @@ from ..vts_api import VTSClient
 from .glyph import draw_face_glyph
 
 
+def face_inputs(defaults, cfg):
+    """VTS 기본 입력 이름 중 배우는 값만 골라요 (마우스·손·얼굴 위치는 표정이 아니라서 빼요)."""
+    excl = tuple(cfg["input"].get("vts_exclude_prefixes", []))
+    return [n for n in defaults if not n.startswith(excl)]
+
+
 class VTSSource:
     """VTube Studio가 이미 하고 있는 트래킹 값을 API로 받아와요 (웹캠·아이폰·안드로이드 무엇이든).
     카메라를 따로 열지 않아서 VTS와 충돌하지 않아요. 화면에는 값으로 그린 얼굴 그림이 나와요."""
     kind = "vts"
+    why = ""        # '얼굴 없음'인 까닭과 할 일. 알 때만 넣어요 (녹화·실행 화면에 보여 줘요)
 
     def __init__(self, cfg, names=None):
         self.client = VTSClient(cfg["vts"], role="입력")
@@ -19,9 +26,7 @@ class VTSSource:
         avail = self._fetch()
         if not avail:
             raise AppError("VTS에서 트래킹 값을 받지 못했어요. VTS에 모델이 불러와져 있고 트래킹이 켜져 있는지 확인하세요.")
-        excl = tuple(cfg["input"].get("vts_exclude_prefixes", []))
-        discovered = [n for n in avail if not n.startswith(excl)]
-        self.names = list(names) if names else discovered
+        self.names = list(names) if names else face_inputs(avail, cfg)
         missing = [n for n in self.names if n not in avail]
         if missing:
             log(f"[경고] VTS에 없는 입력값은 0으로 처리해요: {missing[:8]}{' …' if len(missing) > 8 else ''} "

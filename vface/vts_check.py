@@ -1,7 +1,16 @@
 """VTS 상태 확인 (마법사·편집 탭·목록 보기용)."""
 from . import paths
-from .inputs.vbridger import select_custom_inputs
+from .inputs.vbridger import is_sending, select_custom_inputs, select_default_inputs
+from .inputs.vts import face_inputs
 from .vts_api import VTSClient
+
+
+def input_names(d, cfg):
+    """VTS가 준 입력 목록(InputParameterListRequest의 답) → (VTS 입력, VBridger 입력)에서 배우는 값 이름.
+    실제로 배우는 값과 달라지지 않게 vface/inputs와 같은 함수로 골라요."""
+    base = [p["name"] for p in d.get("defaultParameters", [])]
+    made = [p["name"] for p in select_custom_inputs(d.get("customParameters", []), cfg)]
+    return face_inputs(base, cfg), select_default_inputs(base, cfg) + made
 
 
 def check_vts(cfg):
@@ -19,13 +28,18 @@ def check_vts(cfg):
         info["hotkeys"] = vts.hotkeys()
         try:
             d = vts.request("InputParameterListRequest")
-            info["inputs"] = [p["name"] for p in d.get("defaultParameters", [])]
+            info["inputs"], info["vbridger_inputs"] = input_names(d, cfg)
             custom = d.get("customParameters", [])
             info["custom_inputs"] = [(p["name"], p.get("addedBy", "")) for p in custom]
-            info["vbridger_inputs"] = [p["name"] for p in select_custom_inputs(custom, cfg)]
+            # VTS 기본 값은 VBridger가 없어도 있으니까, VBridger가 있는지는 커스텀 값으로 봐요
+            made = select_custom_inputs(custom, cfg)
+            info["vbridger_custom"] = [p["name"] for p in made]
             info["vbridger_found"] = any("vbridger" in str(p.get("addedBy", "")).lower() for p in custom)
+            # VBridger를 꺼도 이름은 VTS에 남아요. 지금 쓰는 중인지는 값이 오는지로 봐요
+            info["vbridger_sending"] = info["vbridger_found"] and is_sending(made)
         except Exception:
-            info.update(inputs=[], custom_inputs=[], vbridger_inputs=[], vbridger_found=False)
+            info.update(inputs=[], custom_inputs=[], vbridger_inputs=[], vbridger_custom=[], vbridger_found=False,
+                        vbridger_sending=False)
         try:
             info["face_found"] = bool(vts.request("FaceFoundRequest").get("found"))
         except Exception:
@@ -43,11 +57,8 @@ def list_vts(cfg):
         hk = vts.hotkeys()
         ex = vts.expressions()
         try:
-            d = vts.request("InputParameterListRequest")
-            if paths.SOURCE == "vbridger":
-                inputs = [p["name"] for p in select_custom_inputs(d.get("customParameters", []), cfg)]
-            else:
-                inputs = [p["name"] for p in d.get("defaultParameters", [])]
+            vts_names, vb_names = input_names(vts.request("InputParameterListRequest"), cfg)
+            inputs = vb_names if paths.SOURCE == "vbridger" else vts_names
         except Exception:
             inputs = []
     finally:

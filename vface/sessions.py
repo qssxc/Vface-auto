@@ -9,9 +9,11 @@ from .config import trigger_settings
 from .features import OnlineWindow, smoothing_alpha
 from .hotkeys import GlobalHotkeys
 from .inputs import open_source
+from .inputs.vbridger import FACE_NAMES, NamesChanged
 from .logs import AppError, log
 from .motions import MotionEngine, adapt_motions, detected_labels, trigger_labels, validate_motions
-from .samples import delete_samples, migrate_old_csv, sample_counts, samples_header_names
+from .samples import (delete_samples, migrate_old_csv, put_samples_aside, recorded_names, sample_counts,
+                      take_samples_back)
 from .streams import StreamLogger
 from .training import load_model, predict_all
 from .triggers import TriggerEngine
@@ -39,6 +41,33 @@ class _BaseSession:
                 return out
 
 
+def open_to_record(cfg):
+    """녹화할 입력을 열어요. 반환: (입력, 화면에 보여 줄 안내 또는 "")
+    VBridger 설정이 바뀌어서 지금까지의 녹화를 이어 쓸 수 없으면 그 녹화는 따로 두고 새로 시작해요.
+    설정을 되돌렸으면 그때 따로 둔 녹화를 다시 써요."""
+    names = recorded_names()
+    try:
+        src = open_source(cfg, names)
+    except NamesChanged:
+        names, src = None, open_source(cfg)        # 새 입력이 열린 것을 보고 나서 옮겨요
+    if names:
+        return src, ""
+    try:
+        aside = put_samples_aside()
+        back = take_samples_back(src.names, getattr(src, "defaults", FACE_NAMES)) if paths.SOURCE == "vbridger" else ""
+    except Exception:
+        src.close()
+        raise
+    if aside:
+        log(f"[안내] VBridger 설정이 바뀌어서 지금까지의 녹화는 이어 쓸 수 없어요. 지우지 않고 {aside}로 따로 뒀어요. "
+            "(설정을 되돌리고 입력을 다시 켜면 이 녹화를 다시 써요)")
+    if back:
+        log(f"[안내] 지금 VBridger 설정과 맞는 예전 녹화({back})가 있어서 다시 써요.")
+        src.close()
+        return open_source(cfg, recorded_names()), "지금 VBridger 설정과 맞는 예전 녹화를 다시 불러왔어요."
+    return src, ("VBridger 설정이 바뀌어서 다시 녹화해야 해요. 예전 녹화는 지우지 않고 따로 뒀어요." if aside else "")
+
+
 class RecordSession(_BaseSession):
     """레이블을 정해서 녹화 (시드 데이터)."""
 
@@ -48,8 +77,7 @@ class RecordSession(_BaseSession):
         self.labels = {str(l["key"]): l["name"] for l in cfg["labels"]}
         paths.SRC_DIR.mkdir(parents=True, exist_ok=True)
         migrate_old_csv()
-        names = samples_header_names()
-        self.src = open_source(cfg, names)
+        self.src, self.notice = open_to_record(cfg)
         self.names = self.src.names
         self.counts = sample_counts()
         for n in self.labels.values():
@@ -94,10 +122,14 @@ class RecordSession(_BaseSession):
         img, feat = self.src.read()
         if img is None:
             return None
+        if getattr(self.src, "changed", False):       # 켜 둔 사이 VBridger 설정이 바뀜 → 다시 켤 때 open_to_record가 정리해요
+            log("[안내] 녹화 입력을 껐어요. 입력을 다시 켜면 지금 VBridger 설정으로 새로 녹화할 수 있어요.")
+            return None
         if self.recording and feat is not None:
             self.w.writerow([self.recording, self.seg] + [f"{v:.5f}" for v in feat])
             self.counts[self.recording] = self.counts.get(self.recording, 0) + 1
-        return {"image": img, "face": feat is not None, "recording": self.recording, "counts": dict(self.counts)}
+        return {"image": img, "face": feat is not None, "why": getattr(self.src, "why", ""), "recording": self.recording,
+                "counts": dict(self.counts), "notice": self.notice}
 
     def close(self):
         if self.closed:
@@ -112,7 +144,7 @@ class StreamSession(_BaseSession):
 
     def __init__(self, cfg, hotkeys=True):
         super().__init__()
-        self.src = open_source(cfg, samples_header_names())
+        self.src = open_source(cfg, recorded_names())
         self.logger = StreamLogger(cfg, self.src.names)
         self.hk = GlobalHotkeys(cfg, self.cmds, actions=("mark",)) if hotkeys else None
 
@@ -125,8 +157,8 @@ class StreamSession(_BaseSession):
         if img is None:
             return None
         self.logger.log(img, feat)
-        return {"image": img, "face": feat is not None, "minutes": self.logger.elapsed_min(),
-                "marks": self.logger.marks}
+        return {"image": img, "face": feat is not None, "why": getattr(self.src, "why", ""),
+                "minutes": self.logger.elapsed_min(), "marks": self.logger.marks}
 
     def close(self):
         if self.closed:
@@ -274,7 +306,7 @@ class LiveSession(_BaseSession):
                 self.inject_err += 1
                 if self.inject_err in (1, 100):
                     log(f"[경고] VTS 파라미터 전송 실패: {e}")
-        return {"image": img, "face": feat is not None, "probs": dict(self.disp),
+        return {"image": img, "face": feat is not None, "why": getattr(self.src, "why", ""), "probs": dict(self.disp),
                 "trigger_probs": dict(self.engine.probs), "groups": {g: list(m) for g, m in self.engine.groups.items()},
                 "active": self.engine.active_labels(), "blocked": blocked, "values": values,
                 "pranges": self.pranges, "paused": self.paused, "triggers_on": self.triggers_on,

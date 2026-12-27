@@ -74,6 +74,11 @@ snap = {"blocked": {}, "paused": False, "triggers_on": True, "active": ["smile"]
         "probs": {"smile": 0.9}, "on_threshold": 0.75, "values": {}, "pranges": {}}
 w.on_live(snap); pump()
 check("smile" in m.lbl_status.text() and "방송 녹화 중" in m.lbl_sub.text(), "작은 창이 실행 상태를 따라감")
+w.on_live(dict(snap, face=False, why="VBridger에서 값이 안 와요. VBridger 화면의 얼굴이 움직이는지 봐 주세요.")); pump()
+check("얼굴 없음 (VBridger에서 값이 안 와요)" in m.lbl_sub.text(), "얼굴 없음의 까닭은 첫 문장만 보임")
+w.on_live(dict(snap, face=False, why=" ".join(["VBridger 값이 1초 넘게 그대로예요"] * 4))); pump()      # 어떤 글꼴이어도 두 줄이 넘게
+need = m.lbl_sub.heightForWidth(m.lbl_sub.width())
+check(need >= 2 * m.lbl_sub.fontMetrics().height() and m.lbl_sub.height() >= need, "글이 두 줄이 넘어도 작은 창에서 잘리지 않음")
 m.btn_pause.click(); m.btn_release.click()
 check(w.worker.cmds == ["pause", "release_all"], "작은 창 [일시정지]·[모두 끄기] → 실행에 전달")
 w.showMinimized(); pump(); m.btn_main.click(); pump()

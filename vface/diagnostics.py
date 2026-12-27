@@ -3,7 +3,7 @@ from .inputs.vbridger import INPUT_SNAPSHOT
 from .logs import recent_log
 from .obs import OBS_STATE, load_password
 from .paths import APP_VERSION, FROZEN
-from .samples import sample_counts
+from .samples import old_samples_files, sample_counts
 from .streams import list_sessions
 from .training import load_model
 
@@ -25,7 +25,7 @@ def diagnostics(cfg, vts_state=None):
         lines.append(f"모델: 표정 {len(b['detectors'].labels)}개 {b['detectors'].labels}, 입력값 {len(b['features'])}개")
     except Exception as e:
         lines.append(f"모델: 없음/사용 불가 ({str(e).splitlines()[0]})")
-    lines.append(f"녹화: {sample_counts()}")
+    lines.append(f"녹화: {sample_counts()}" + "".join(f"  · 따로 둠: {p.name}" for p in old_samples_files()))
     lines.append(f"방송 녹화: {len(list_sessions())}개")
     labels = [(l['name'], l.get('group'), (l.get('action') or {}).get('type') if isinstance(l.get('action'), dict) else
                ('여러 개' if l.get('action') else None)) for l in cfg['labels']]
@@ -49,7 +49,9 @@ def diagnostics(cfg, vts_state=None):
                         if st else ""))
     if INPUT_SNAPSHOT:
         sn = INPUT_SNAPSHOT
-        lines.append(f"입력 확인 ({sn['source']}, {sn['time']}): VTS 얼굴 인식={sn.get('vts_found')}  값 움직임={sn.get('moving')}")
+        lines.append(f"입력 확인 ({sn['source']}, {sn['time']}): VBridger가 보내는 중={sn.get('sending')}  값 움직임={sn.get('moving')}  "
+                     f"VTS 얼굴 인식={sn.get('vts_found')}")
+        lines.append(f"  얼굴 값 {len(sn['face'])}개 (VTS 기본 입력): " + ", ".join(f"{n}={v:.3g}" for n, v in sn["face"]))
         lines.append(f"  커스텀 입력 {len(sn['custom'])}개: " + ", ".join(f"{n}({by})" for n, by in sn["custom"][:20]))
         lines.append("  받은 값 (원래 값 → 0~1): " + ", ".join(
             f"{n}={raw:.3g}[{lo:g}~{hi:g}]→{v:.2f}" for n, raw, lo, hi, v in sn["values"][:12]))

@@ -145,21 +145,39 @@ src = open_source(cfg, names)   # names: 학습 때 쓴 값 이름 (없으면 �
 src.names                       # 값 이름 목록 (순서 고정)
 img, feat = src.read()          # img: 미리보기(BGR), feat: 값 목록 또는 None(얼굴 없음)
                                 # img가 None이면 입력이 끊긴 것 → 세션 종료
+src.why                         # 얼굴 없음인 까닭과 할 일 (알 때만. 지금은 VBridger 입력만) → 세션이 스냅샷의 why로 넘겨요
 src.close()
 ```
 
 | 입력 | 값 | 얼굴 있음 판단 | 비고 |
 |---|---|---|---|
 | `vts` (기본) | VTS 기본 입력 약 18개 (`InputParameterListRequest`의 `defaultParameters`) | VTS `FaceFoundRequest` | `Mouse`·`Hand`·`FacePosition`으로 시작하는 값은 뺌. 미리보기는 값으로 그린 얼굴 그림(`glyph`). |
-| `vbridger` | VTS **커스텀 입력**으로 들어온 VBridger 출력 | **값이 1초 넘게 그대로면 얼굴 없음** | VTS 자체 트래킹은 보통 꺼져 있어서 VTS 판단을 못 믿어요. 아래 참고. |
+| `vbridger` | VBridger가 VTS로 보내는 값 전부: **VTS 기본 입력**의 얼굴 값 18개 + VBridger가 만든 **커스텀 입력** | **VBridger가 만든 값이 모두 기본값이거나, 값이 1초 넘게 그대로면 얼굴 없음** | VTS 자체 트래킹은 보통 꺼져 있고, 켜져 있으면 VBridger가 아니라 VTS 카메라의 얼굴이라서 VTS 판단은 안 써요. 아래 참고. |
 | `webcam` | MediaPipe 블렌드셰이프 51개 | MediaPipe가 블렌드셰이프를 냈는지 | 카메라를 직접 열어서 VTS와 충돌할 수 있어요. **UI에서 숨김** (config의 source가 webcam일 때만 보임). |
 
 **VBridger 입력 규칙**
+- VBridger 값은 VTS 안에서 **두 곳으로 나뉘어** 들어와요. VTS는 기본 입력 이름(MouthSmile, EyeOpenLeft, FaceAngleX …)으로 커스텀 입력을 만들지 못하게 해서(오류 354), 이름이 같은 출력은 기본 입력에 바로 들어가고 나머지만 커스텀 입력이 돼요. 그래서 **커스텀 입력만 읽으면 웃음·눈·눈썹·고개가 통째로 빠져요** (0.9.8까지의 문제).
+- 배우는 값은 `select_default_inputs` + `select_custom_inputs`로 골라요. 마법사·편집 탭·목록 보기도 같은 함수를 써요 (`vts_check.input_names`). 실제로 배우는 값과 화면 목록이 어긋나지 않게 하려는 거예요.
+- 기본 입력 중 마이크(`Voice…`)·양손(`BothHands…`) 값은 빼요. VBridger가 아니라 VTS가 재는 값이고, 얼굴이 없어도 움직여서 '얼굴 있음' 판단이 틀려져요.
+- VBridger가 있는지, 설정이 바뀌었는지는 **커스텀 입력만** 보고 판단해요. 기본 입력은 VBridger가 없어도 늘 있어요.
+- **VBridger가 보내는 중인지(`is_sending`)는 VBridger가 만든 값으로만 봐요.** 1초 넘게 안 보내면 VTS가 그 값을 모두 `defaultValue`로 되돌리니까, 모두 기본값이면 바로 '얼굴 없음'이에요.
+  - 그냥 두면 눈 값 0이 '감은 눈'이라 '눈 감기' 표정이 멈출 때마다 잘못 켜져요.
+  - VTS 기본 값(웃음·눈 …)은 VTS 자체 트래킹도 움직이는데, 누가 보낸 값인지 VTS가 알려 주지 않아요. 그걸로 판단하면 VBridger를 끈 채 VTS 카메라의 얼굴로 녹화하게 돼요. 같은 까닭으로 `FaceFoundRequest`가 '찾음'이어도 얼굴 있음으로 치지 않아요 (안내 문구를 고를 때만 써요).
+  - 실제 VBridger 녹화(1503줄)에서는 얼굴이 있는 동안 만든 값이 0.1초 넘게 멈춘 적이 없고, 모두 기본값인 줄도 없었어요. 만든 값이 몇 개 안 되는 설정도 괜찮아요: 입 값만 남기고 세어도 모두 기본값인 줄은 없었고, 얼굴이 있으면 1인 `VBridgerFaceFound`는 이름이 VBridger 프로그램 안에 들어 있어서 설정과 상관없이 오는 것으로 보여요.
+  - 아직 구분 못 하는 것: VBridger가 멈춘 값을 계속 보내는 동안, VTS 자체 트래킹이 VBridger가 안 보내는 기본 값을 움직이면 '얼굴 있음'으로 봐요.
+- VBridger가 만든 값의 **이름**은 VBridger를 꺼도 VTS에 남아요. 그래서 마법사는 이름이 있는지(`vbridger_found`)가 아니라 값이 오는지(`vbridger_sending`)를 보고 '연결됨'이라고 하고 VBridger를 골라 둬요.
+- '얼굴 없음'인 까닭(`src.why`)은 '값이 안 와요'와 '값이 그대로예요' 두 가지예요. 같은 까닭은 얼굴이 돌아올 때까지 로그에 한 번만 적어요. 녹화 화면은 전체를, 실행·방송 녹화 화면은 첫 문장만 보여 줘요.
 - 커스텀 입력 중 `addedBy`에 "vbridger"가 든 것을 우선 써요. 없으면 다른 플러그인 값을 쓰고 경고해요 (`input.vbridger_added_by`로 바꿀 수 있어요).
 - 이 도구가 만든 파라미터(motions의 `param`)와 이 도구 이름으로 만든 값은 **빼요**. 자기 출력을 다시 입력으로 배우면 안 돼요.
-- 출력마다 범위가 달라서 Min~Max를 0~1로 맞춰요 (`vbridger_normalize`).
-- 실행할 때 학습 때의 이름이 **절반 이상 없으면** 멈추고 다시 녹화·학습하라고 알려요 (`AppError`). 일부만 없으면 0으로 두고 경고해요.
+- 커스텀 입력은 범위가 저마다 달라서 Min~Max를 0~1로 맞춰요 (`vbridger_normalize`). 기본 입력은 VTS 입력일 때와 같은 원래 숫자예요 (고개는 도 단위라 후보 찾기의 머리 필터가 그대로 동작해요).
+- **VBridger 설정이 바뀌었는지**는 녹화·모델에 있는 커스텀 이름이 지금 **절반 이상 없는지**로 봐요 (`gone_names`). 일부만 없으면 0으로 두고 경고하고, 늘기만 했으면 그대로 이어 써요.
+  - 실행·방송 녹화: `NamesChanged`로 멈추고 다시 녹화·학습하라고 알려요.
+  - 표정 녹화: 막지 않아요. `open_to_record`가 `samples.csv`를 `samples_old….csv`로 옮겨 두고(지우지 않아요) 새로 시작해요. 설정을 되돌리면 지금 값과 맞는 파일을 다시 `samples.csv`로 써요. 모델 파일은 하나라서, 그사이 새로 학습했으면 학습은 다시 해야 해요 (`_model_status`가 녹화와 모델의 값 이름을 비교해요).
+  - 다른 설정으로 녹화한 방송은 후보 찾기·반영에서 빼요 (`unlike_names`).
+- **VBridger는 VTS에 연결할 때마다 커스텀 입력을 모두 지우고 다시 만들어요** (VBridger 실행 기록: 15개 지움 → 0.9초 쉼 → 0.1초 동안 15개 만듦). 그래서 값이 안 보여도 바로 '바뀜'으로 보지 않아요. 켤 때는 3초까지 다시 보고(`SETTLE_SEC`), 켜져 있을 때는 '얼굴 없음'으로 쉬다가 5초 넘게 없으면(`RECONNECT_SEC`) 바뀐 걸로 봐요. 그러면 표정 녹화는 입력을 끄고, 실행은 경고만 남기고 기다려서 설정을 되돌리면 이어져요.
+- VBridger가 만든 값이 하나도 안 보이면 '바뀜'이 아니라 '찾지 못함'이에요. 이때는 녹화를 옮기지 않아요.
 - 마지막으로 본 값·범위를 `INPUT_SNAPSHOT`에 남겨서 문제 보고 정보에 넣어요.
+- **0.9.8까지의 데이터**(기본 얼굴 값이 없는 녹화, `has_face_values`로 구분): 새 녹화와 섞으면 그 값을 계속 못 배우니까 `use_source`가 `samples.csv`를 `samples_old.csv`로 옮겨 두고(지우지 않아요) 다시 녹화하라고 안내해요. 모델은 그대로 둬서, 새로 학습할 때까지 그때 배운 값으로 계속 실행돼요. 예전 방송 녹화는 없는 값이 0으로 채워져 엉뚱한 후보가 나오므로 후보 찾기·반영에서 빼요 (`unlike_names`).
 
 **테스트용 끼우기:** `inputs.SOURCE_FACTORY`에 함수를 넣으면 `open_source`가 그걸 써요 (테스트의 `FakeSource`).
 
@@ -313,7 +331,7 @@ GUI 버튼과 전역 단축키는 세션의 **명령 큐**에 넣고, 세션이 
    ├─ face_landmarker.task     웹캠 입력용 MediaPipe 모델 (처음 쓸 때 내려받음)
    ├─ logs/app_YYYYMMDD.log    파일 로그 (최근 10개 유지)
    └─ vts/ | vbridger/ | webcam/     ← 입력 방식마다 따로 (값 종류가 달라 섞을 수 없어요)
-      ├─ samples.csv
+      ├─ samples.csv            (vbridger/samples_old….csv: 0.9.8까지의 녹화나 다른 VBridger 설정의 녹화를 따로 둔 것)
       ├─ model.joblib
       ├─ streams/YYYYMMDD_HHMMSS/ frames.csv (frame,t,face,mark,값…) · thumbs/*.jpg · meta.json
       └─ mine/ review_*.html · applied.json
@@ -389,13 +407,17 @@ GUI 버튼과 전역 단축키는 세션의 **명령 큐**에 넣고, 세션이 
 | 히스테리시스 + 연속 프레임 + 최소 유지 | 방송 화면에서 표정이 깜빡이는 게 가장 거슬려요. | 단순 기준값: 깜빡임. |
 | 수동 조작 시 양보 | 방송인이 직접 누른 표정을 도구가 덮으면 안 돼요. | 무시: 사용자와 싸움. |
 | 미리보기는 OBS 스크린샷으로 | 방송 카메라는 OBS가 쥐고 있어서 직접 열 수 없어요. 스크린샷은 작고 드물게 받으면 OBS 부담이 작아요. | VBridger로 역전송: VBridger는 그림을 그리지 않음. VTS API 캡처: 해당 요청을 찾지 못함. OBS 가상 카메라: 영상을 계속 받아 더 무거움. ARKit 3D 뷰어: 무거운 의존성. |
+| 맞지 않는 VBridger 녹화는 이름만 바꿔 따로 두기 | 설정이 다르면 값 종류가 달라 이어 쓸 수 없지만, 설정은 되돌릴 수 있으니 녹화를 잃으면 안 돼요. | 지우기: 되돌릴 수 없음. 없는 값을 0으로 채워 이어 쓰기: 학습 데이터가 망가짐. 설정마다 폴더 나누기: 지금 어떤 설정인지 VTS에서 알 수 없음. |
 | `vts_core` 입구 유지 | 나누기 전 코드·테스트를 그대로 돌리면서 코어를 기능별로 나눌 수 있어요. | 모든 import 수정: 변경 범위가 커서 테스트 신뢰가 떨어짐. |
 
 ---
 
 ## 16. 아직 확인 못 한 것 · 한계
-- **실제 VBridger로 확인 필요**: 플러그인 이름(`addedBy`)이 "VBridger"인지, 출력이 커스텀 입력 현재 값에 그대로 나오는지(이름·범위), 웹캠 전용 값 → VTS/VBridger 변환 범위(특히 눈 크게 뜨기 → EyeOpen).
+- 실제 VBridger로 확인한 것 (2026-12): 플러그인 이름은 "VBridger", 기본 설정은 커스텀 입력을 15개만 만들고(몸 기울기·위치, JawOpen, MouthPucker …), 웃음·눈·눈썹·고개는 VTS 기본 입력으로 들어와요. VTS에 연결할 때마다 커스텀 입력을 지웠다가 1초쯤 뒤 다시 만들어요.
+- **실제 VBridger로 아직 확인 필요**: 웹캠 전용 값 → VTS/VBridger 변환 범위(특히 눈 크게 뜨기 → EyeOpen), 얼굴을 놓쳤을 때 값이 어떻게 되는지(멈추는지, 커스텀 값 `VBridgerFaceFound`가 0이 되는지 — 그렇다면 '얼굴 있음' 판단에 쓸 수 있어요).
   → 사용자가 VBridger 환경에서 **문제 보고용 정보**를 주면 `INPUT_SNAPSHOT`으로 확인해요.
+- VBridger 설정을 실제로 바꿔 가며 녹화해 본 적은 아직 없어요 (가짜 VTS로만 확인: `tests/test_vbridger_change.py`).
+- 커스텀 입력을 하나도 만들지 않는 VBridger 설정에서는 이 입력을 쓸 수 없어요. VBridger가 있는지를 커스텀 입력으로만 알 수 있어요.
 - CI는 Python 3.11에서 빌드·`selftest`·GUI 스모크만 하고 `tests/`는 돌리지 않아요. 로컬(3.13, PySide6 6.12)에서만 보이는 종료 문제가 있었어요.
 - 모델은 개인·입력 방식 전용이라, 트래킹 장비나 VBridger 설정 파일을 바꾸면 다시 녹화·학습해야 해요.
 - 개발용 `config.json`이 저장소에 있어요. 테스트가 이 파일을 읽어서, 빼려면 테스트용 config로 먼저 옮겨야 해요.

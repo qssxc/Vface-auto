@@ -6,7 +6,7 @@
 """
 import math
 
-# 얼굴 그림에 쓰는 이름 (VBridger 출력 이름이 같으면 그 값으로 그려요)
+# 얼굴 그림에 쓰는 VTS 기본 입력 이름 (VBridger도 이 이름의 값은 VTS 기본 입력에 넣어 줘요)
 GLYPH_KEYS = {"FaceAngleX", "FaceAngleY", "FaceAngleZ", "CheekPuff", "Brows", "EyeOpenLeft", "EyeOpenRight",
               "BrowLeftY", "BrowRightY", "EyeLeftX", "EyeLeftY", "EyeRightX", "EyeRightY", "MouthOpen",
               "MouthSmile", "MouthX", "TongueOut"}

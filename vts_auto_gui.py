@@ -250,6 +250,7 @@ class MainWindow(QMainWindow):
         shim.update_nav = lambda: None
         self.rec_shim = shim
         self.rec_page = RecordPage(shim)
+        self.rec_page.recounted.connect(self.refresh_all)
         self.rec_page.done_text = "모든 표정을 녹화했어요! 오른쪽 위 <b>[학습하기 →]</b>를 눌러 주세요."
         va.addWidget(self.rec_page, 1)
         self.rec_seg.add("① 표정 녹화", pa)
@@ -285,7 +286,7 @@ class MainWindow(QMainWindow):
         self.btn_stream_mark = QPushButton("★ 표시"); self.btn_stream_mark.setEnabled(False)
         self.btn_stream_mark.clicked.connect(lambda: self.worker and self.worker.command("mark"))
         r.addWidget(self.btn_stream, 2); r.addWidget(self.btn_stream_mark, 1); side.addLayout(r)
-        self.lbl_stream = QLabel(""); side.addWidget(self.lbl_stream)
+        self.lbl_stream = QLabel(""); self.lbl_stream.setWordWrap(True); side.addWidget(self.lbl_stream)
         side.addStretch(1)
         self.stream_seg.add("● 방송 녹화", pb)
         self.stream_seg.add("후보 찾기", self._tab_mine())
@@ -851,6 +852,8 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- 상태 표시
     NEED_FRAMES = 150   # 이만큼은 녹화돼야 학습할 만해요 (약 5초, 표정·움직임 탭 기준과 같아요)
     STEP_TABS = {"editor": "editor", "record": "tab_rec", "train": "tab_rec", "run": "tab_run"}
+    RERECORD = {"old": "이제 VBridger의 웃음·눈·고개 값도 배워요. 표정을 다시 녹화해 주세요.",      # core.rerecord_reason()
+                "changed": "VBridger 설정이 바뀌었어요. 표정을 다시 녹화해 주세요."}
 
     def _data_step(self):
         """녹화·학습 상태로 본 다음에 할 일: (할 일, 색 이름, 설명, 버튼 글자)"""
@@ -858,6 +861,9 @@ class MainWindow(QMainWindow):
         if not det and not self.cfg.get("motions"):
             return ("editor", "warn", "자동으로 켤 표정이 아직 없어요.", "표정 정하러 가기")
         counts = core.sample_counts()
+        why = core.rerecord_reason()                    # 예전 VBridger 녹화를 따로 둔 까닭
+        if why:
+            return ("record", "warn", self.RERECORD[why], "녹화하러 가기")
         short = [n for n in ["neutral", "talking"] + det if counts.get(n, 0) < self.NEED_FRAMES]
         if short:
             shown = ["평소 얼굴" if n == "neutral" else "말하기" if n == "talking" else n for n in short]
@@ -885,7 +891,10 @@ class MainWindow(QMainWindow):
         if key in ("live", "run"):
             self.lbl_run_hint.setText("")
         else:
-            self.lbl_run_hint.setText("아직 실행할 준비가 안 됐어요: " + text
+            lead = "아직 실행할 준비가 안 됐어요: "
+            if text == self.RERECORD["old"] and self.model_chip[0] != "bad" and self._model_cache[1]:
+                lead = "예전에 학습한 대로 실행할 수 있어요. "       # 녹화만 따로 뒀고 모델은 그대로 있어요
+            self.lbl_run_hint.setText(lead + text
                                       + (f" &nbsp;→&nbsp; <a href='{key}'>[{btn}]</a>" if btn else ""))
         self.lbl_run_hint.setVisible(key not in ("live", "run"))
         link = (f" &nbsp;→&nbsp; <a href='{key}' style='color:{theme.c('accent')}; font-weight:bold'>[{btn}]</a>" if btn else "")
@@ -922,16 +931,18 @@ class MainWindow(QMainWindow):
         key = (str(core.MODEL_PATH), st.st_mtime_ns, st.st_size)
         if getattr(self, "_model_cache", (None,))[0] != key:  # 모델 파일이 바뀌었을 때만 다시 읽어요 (탭 바꿀 때 멈춤 방지)
             try:
-                self._model_cache = (key, set(core.load_model()["detectors"].labels))
+                m = core.load_model()
+                self._model_cache = (key, set(m["detectors"].labels), list(m["features"]))
             except AppError:
-                self._model_cache = (key, None)
-        labels = self._model_cache[1]
+                self._model_cache = (key, None, None)
+        _, labels, features = self._model_cache
         if labels is None:
             return "warn", "다시 학습 필요 (이전 버전 모델)"
         counts = core.sample_counts()
         want = {l for l in core.detected_labels(self.cfg) if counts.get(l, 0) > 0}
         newer = core.DATA_PATH.exists() and core.DATA_PATH.stat().st_mtime > core.MODEL_PATH.stat().st_mtime + 1
-        if want != labels or newer:
+        other = counts and core.samples_header_names() != features     # 다른 VBridger 설정의 녹화로 바뀜 (날짜로는 몰라요)
+        if want != labels or newer or other:
             return "warn", "다시 학습 필요 (녹화·표정이 바뀌었어요)"
         return "ok", f"학습됨 · 표정 {len(labels)}개"
 
@@ -1093,6 +1104,12 @@ class MainWindow(QMainWindow):
         if self.mini:
             self.mini.show(); self.mini.raise_()
 
+    @staticmethod
+    def _no_face(s):
+        """'얼굴 없음' 한 줄. 까닭을 알면 첫 문장만 붙여요 (무엇을 하면 되는지는 로그 줄과 녹화 화면에 나와요)."""
+        why = (s.get("why") or "").split(". ")[0]
+        return "얼굴 없음" + (f" ({why})" if why else "")
+
     def on_live(self, s):
         blocked = s["blocked"]
         if s["paused"]:
@@ -1118,7 +1135,7 @@ class MainWindow(QMainWindow):
         if s["logging"]:
             sub.append(f"● 방송 녹화 중 (표시 {s['marks']})")
         if not s["face"]:
-            sub.append("얼굴 없음")
+            sub.append(self._no_face(s))
         self.run_sub.setText("   ·   ".join(sub))
         self._extras_state(st, col, "   ·   ".join(sub), True)
         badge = "MANUAL" if blocked else ("REC" if s["logging"] else "")
@@ -1151,7 +1168,7 @@ class MainWindow(QMainWindow):
 
     def on_stream(self, s):
         self.rec_preview.show_image(s["image"], f"● REC {s['minutes']:.1f}분")
-        self.lbl_stream.setText(f"녹화 {s['minutes']:.1f}분   ·   표시 {s['marks']}회" + ("" if s["face"] else "   ·   얼굴 없음"))
+        self.lbl_stream.setText(f"녹화 {s['minutes']:.1f}분   ·   표시 {s['marks']}회" + ("" if s["face"] else f"   ·   {self._no_face(s)}"))
 
     # ---------------------------------------------------------------- 학습·후보
     def _run_task(self, fn, on_done, buttons=()):

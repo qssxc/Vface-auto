@@ -50,6 +50,10 @@ class MiniWindow(QWidget):
         self.lbl_sub.setText(sub); self.lbl_sub.setVisible(bool(sub))
         self.btn_run.setText("■ 정지" if running else "▶ 시작")
         self.btn_pause.setEnabled(running); self.btn_release.setEnabled(running)
+        # 글이 두 줄이 돼도 창 높이는 저절로 안 늘어나서 아래가 잘려요. 다시 줄이지는 않아요 (얼굴이 들락날락할 때 창이 들썩여요)
+        need = self.layout().totalHeightForWidth(self.width())
+        if need > self.height():
+            self.resize(self.width(), need)
 
 
 class Tray(QSystemTrayIcon):

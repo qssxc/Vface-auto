@@ -10,9 +10,9 @@ DEFAULT_CONFIG = {
     "camera": 0,
     "input": {"source": "vts", "vts_fps": 30,
               "vts_exclude_prefixes": ["Mouse", "Hand", "FacePosition"],
-              # VBridger: VTS에 '커스텀 입력'으로 들어온 VBridger 출력을 읽어요
-              "vbridger_added_by": "auto",      # auto = 'VBridger'가 만든 값 우선, 없으면 다른 플러그인 값 전부
-              "vbridger_normalize": True,       # 출력마다 다른 범위(Min~Max)를 0~1로 맞춰요
+              # VBridger: 웃음·눈·고개는 VTS 기본 입력으로, 나머지는 '커스텀 입력'으로 들어와요. 둘 다 읽어요
+              "vbridger_added_by": "auto",      # 커스텀 입력 중 읽을 것. auto = 'VBridger'가 만든 값 우선, 없으면 다른 플러그인 값 전부
+              "vbridger_normalize": True,       # 커스텀 값마다 다른 범위(Min~Max)를 0~1로 맞춰요
               "vbridger_still_sec": 1.0},       # 값이 이 시간 넘게 그대로면 '얼굴 없음'으로 봐요
     "talking_label": "talking",
     "vts": {"host": "localhost", "port": 8001,

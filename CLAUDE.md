@@ -36,7 +36,7 @@ tests/            가짜 입력 + 가짜 VTS 서버(mock_vts.py)로 돌리는 �
 GUI에서 색을 `"#2e9e5b"`나 `setStyleSheet`로 직접 쓰지 말고 `gui_theme`의 이름을 써요. test_theme이 검사해요.
 
 ## 핵심 설계
-- 입력: `vts`(VTS 기본 입력 약 18개, 기본값) / `vbridger`(VTS 커스텀 입력으로 들어온 VBridger 출력) /
+- 입력: `vts`(VTS 기본 입력 약 18개, 기본값) / `vbridger`(VTS 기본 얼굴 값 18개 + VBridger가 만든 커스텀 입력) /
   `webcam`(MediaPipe 블렌드셰이프 51개, UI에서 숨김 — config에서 source가 webcam일 때만 보임).
   입력별 데이터 폴더 `data/vts|vbridger|webcam/`.
 - 특징: 0.5초(15프레임) 창의 평균+표준편차. 표정별 독립 확률(다중 출력 RandomForest). 말하면서 표정 짓기는
@@ -46,9 +46,17 @@ GUI에서 색을 `"#2e9e5b"`나 `setStyleSheet`로 직접 쓰지 말고 `gui_the
   smoothing_sec) — 0.9.7 이전 프레임 값은 config.fill_defaults가 30fps 기준으로 바꿔요. 모델 v3(프레임 창)도 load_model이 이어서 써요.
 - MotionEngine: wag/level, 드라이버 = 레이블 또는 `in:입력값`. 웹캠 전용 값(`bs:`/웹캠 이름)은 `adapt_motions`가
   VTS/VBridger 값으로 변환(BS_TO_VTS, VBridger는 BS_TO_VBRIDGER 범위).
-- VBridger: addedBy에 "vbridger"가 든 커스텀 입력 우선(없으면 다른 플러그인 + 경고), 자기 파라미터 제외,
-  Min~Max로 0~1 정규화, VTS 얼굴 인식 대신 값 움직임으로 얼굴 판단(1초), 학습 때 이름 절반 이상 없으면 AppError.
-  문제 보고 정보에 INPUT_SNAPSHOT(출력 목록·원래 값·범위) 포함.
+- VBridger: 이름이 VTS 기본 입력과 같은 출력(웃음·눈·눈썹·고개)은 기본 입력에 바로 들어가고 나머지만 커스텀 입력이 돼요
+  (VTS는 기본 입력 이름의 커스텀 입력을 거부) → 둘 다 읽어요. 기본 값은 원래 숫자, 커스텀 값은 Min~Max로 0~1 정규화.
+  addedBy에 "vbridger"가 든 커스텀 입력 우선(없으면 다른 플러그인 + 경고), 자기 파라미터·마이크·손 값 제외,
+  VTS 얼굴 인식은 VTS 자체 카메라일 수 있어서 안 쓰고 값 움직임으로 얼굴 판단(1초). VBridger가 만든 커스텀 값이 모두 기본값이면
+  안 보내는 중(is_sending)이라, 기본 값이 움직여도 얼굴 없음(VTS 카메라의 얼굴로 배우면 안 돼요). 까닭은 src.why → 세션 스냅샷의 why → 화면.
+  커스텀 이름은 VBridger를 꺼도 VTS에 남아요 → 마법사의 '연결됨'은 이름(vbridger_found)이 아니라 값(vbridger_sending)으로 봐요.
+  문제 보고 정보에 INPUT_SNAPSHOT(얼굴 값·출력 목록·원래 값·범위) 포함.
+  0.9.8까지의 녹화(커스텀 값만 있음)는 use_source가 samples_old.csv로 따로 두고 다시 녹화하게 안내, 모델은 계속 사용.
+  커스텀 이름이 절반 이상 없으면 VBridger 설정이 바뀐 것(NamesChanged): 실행·방송 녹화는 멈추고 안내, 표정 녹화는 open_to_record가
+  예전 녹화를 samples_old….csv로 따로 두고(지우지 않음) 새로 시작, 설정을 되돌리면 그 녹화를 다시 써요.
+  VBridger는 연결할 때마다 커스텀 입력을 지우고 1초쯤 뒤 다시 만들어요 → 값이 없다고 바로 판단하지 않고 기다려요(SETTLE_SEC, RECONNECT_SEC).
 - VTS 플러그인 이름·개발자 이름은 3~32자(plugin_ids가 보정). 기본 개발자 이름 "Vface-auto".
 - 방송 후보 찾기(mining): 끊김 앞뒤·값 멈춘 구간 버리기 → 시간 창 특징 → 에피소드(w/2 지연 보정, 최대 길이) → 후보 +
   새 패턴(머리 값 제외, 머리 크게 움직인 구간·방송의 '평소 얼굴' 제외, 새로움 기준은 녹화를 구간 단위로 떼어 잼) →
@@ -63,9 +71,11 @@ xvfb-run -a python tests/test_hotkeys.py              # 리눅스
 윈도우 전용 문제(cp1252 콘솔, 종료 시 QThread)는 test_encoding, test_shutdown이 잡아요.
 
 ## 아직 확인 못 한 것 (실제 VBridger로 확인 필요)
-- VBridger가 VTS에 등록하는 플러그인 이름(addedBy)이 "VBridger"인지
-- VBridger 출력이 VTS 커스텀 입력의 현재 값에 그대로 나오는지, 출력 이름·범위
 - 웹캠 전용 값 → VTS/VBridger 변환 범위(특히 눈 크게 뜨기 → EyeOpen)가 실제로 맞는지
+- 얼굴을 놓쳤을 때 VBridger 값이 멈추는지, 커스텀 값 VBridgerFaceFound가 0이 되는지 (맞으면 얼굴 판단에 쓸 수 있어요)
+- 확인한 것(2026-12): 플러그인 이름은 "VBridger", 기본 설정은 커스텀 입력 15개(tests/test_vbridger.py의 VB), 얼굴 값은 VTS 기본 입력으로 들어옴,
+  연결할 때마다 커스텀 입력을 지웠다 다시 만듦(실행 기록), 얼굴이 있는 동안 커스텀 값은 0.1초 넘게 멈춘 적 없음(실제 녹화 1503줄).
+  VBridger 설정을 바꿔 가며 녹화하기, VBridger를 끈 채 VTS 카메라만 켜기는 가짜 VTS로만 확인
 사용자가 VBridger를 설치해서 **도움말 → 문제 보고용 정보 복사** 내용을 주면 이걸로 확인해요.
 
 ## 남은 제안 (사용자가 원하면)

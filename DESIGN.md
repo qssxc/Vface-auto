@@ -81,14 +81,16 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | `QGroupBox("…")` | 메인 창 | 설정 탭·학습 탭의 묶음 |
 | 강조 버튼 `setProperty("primary", True)` | 어디서나 | 한 화면에 하나만: 가장 권하는 다음 행동 |
 | 상태 칩 (`_render_chips`) | 메인 창 위 | VTS 연결, 학습 상태, 입력. 누르면 자세한 안내 |
-| 다음 할 일 줄 (`_data_step` → `_render_next`) | 메인 창 위 (`nextbar`) | 지금 할 일 하나 + 바로 가는 링크. 순서: 실행 중 → VTS 꺼짐(학습 빼고) → 표정 없음 → 녹화 부족 → 학습 필요 → 준비됨 |
+| 다음 할 일 줄 (`_data_step` → `_render_next`) | 메인 창 위 (`nextbar`) | 지금 할 일 하나 + 바로 가는 링크. 순서: 실행 중 → VTS 꺼짐(학습 빼고) → 표정 없음 → 녹화 부족 → 학습 필요 → 준비됨. VBridger 녹화를 따로 둔 상태면(`core.rerecord_reason`) '녹화 부족' 대신 왜 다시 녹화하는지 알려요. 0.9.8까지의 녹화를 따로 뒀을 때는 예전 모델을 쓸 수 있으니 실행 탭에서 '준비가 안 됐어요'라고 하지 않아요 |
+| 녹화 화면의 까닭 안내 (`RecordPage._recount`) | 녹화·마법사 | 입력을 켜면서 녹화 파일이 바뀌었을 때(VBridger 설정) 목록을 다시 세고, 안내문 카드 맨 위에 까닭을 굵게 한 번 보여 줘요. 새로 녹화해야 하면 `warn`, 예전 녹화를 다시 불러왔으면 `ok` |
+| 얼굴 없음 안내 (스냅샷의 `why`) | 녹화·마법사, 실행, 방송 녹화 | 까닭을 알 때(VBridger에서 값이 안 옴 / 그대로임) 보여 줘요. 녹화 화면은 까닭과 할 일을 모두, 실행·방송 녹화의 상태 줄은 첫 문장만 "얼굴 없음 (…)"으로 (할 일은 아래 로그 줄에 나와요). 까닭을 모르면 "화면 정면을 봐 주세요" |
 | `Segments(guard)` | gui_common | 탭 안의 작은 탭 (녹화·학습, 방송 녹화·후보). guard가 False면 못 옮겨요 |
 | 로그 줄 (`show_log`) | 메인 창 아래 | 평소에는 마지막 한 줄만. [로그 보기 ▴]로 펼치고, `[오류]` 로그나 오류 알림 때 자동으로 펼쳐요 |
 | 실행 옵션 | 실행 탭 | 버튼 `btn_pause`(일시정지 ↔ 다시 시작) · `btn_release` · `btn_mark`(방송도 녹화 중에만). 체크 `chk_triggers`(표정 켜고 끄기: 실행 중에도 바뀌고 `triggers_enabled`에 바로 저장, 단축키로 바꾼 건 이번 실행만), `chk_log`·`chk_dry`(시작 전에만). 같은 일을 하는 옵션을 두 군데 두지 않아요 |
 | `BarList` | 실행 탭 | 표정 확률(빨간 선 = 켜지는 기준), 파라미터 값 |
 | `Preview` + 배지 | 실행·녹화 | 카메라 화면. 배지: REC(rec), MANUAL(warn), NO FACE(faint) |
 | 얼굴 스켈레톤 (`vface/inputs/glyph.py`) | 실행·녹화 미리보기, 방송 썸네일 | VTS·VBridger 입력일 때 카메라 대신 나오는 그림. 캐릭터가 아니라 값 확인용이라 선(윤곽·눈·눈썹·코·입)과 점(눈동자·눈썹 끝·입꼬리)만 그려요. 모양은 `face_shapes`(숫자), 그리기는 `draw_face_glyph` |
-| 작은 창 `MiniWindow` / 트레이 `Tray` (`gui_mini.py`) | 실행 중 | **기본 꺼짐** (설정 → 화면, `ui.mini_window` / `ui.tray`). 작은 창은 실행을 시작할 때 항상 위로 떠요. 둘 다 `_extras_state`로 실행 상태를 받고, 버튼은 메인 창의 `toggle_run` · `worker.command` · `show_main`을 불러요. 트레이를 켜도 창을 닫으면 끝나요 (트레이로 숨지 않아요) |
+| 작은 창 `MiniWindow` / 트레이 `Tray` (`gui_mini.py`) | 실행 중 | **기본 꺼짐** (설정 → 화면, `ui.mini_window` / `ui.tray`). 작은 창은 실행을 시작할 때 항상 위로 떠요. 둘 다 `_extras_state`로 실행 상태를 받고, 버튼은 메인 창의 `toggle_run` · `worker.command` · `show_main`을 불러요. 작은 창은 글이 두 줄이 되면 그만큼 높아져요 (다시 줄이지는 않아요). 트레이를 켜도 창을 닫으면 끝나요 (트레이로 숨지 않아요) |
 | `MotionCard` | 표정·움직임 탭 | 꼬리·귀 움직임 하나 (objectName `mcard`) |
 | `KeyCaptureEdit` | 설정 탭 | 단축키 입력 |
 | 학습 판정 `judge_row(row)` | gui_common | 검증 결과 한 줄 → 좋아요(✓, ok) / 괜찮아요(!, warn) / 더 녹화해 주세요(✗, bad) / 점수 없음. 마법사와 메인 창이 같이 써요. 기준은 `GOOD`(잡아냄 90%↑, 잘못 켜짐 5%↓), `FAIR`(75%↑, 12%↓) |

@@ -3,7 +3,7 @@ import copy
 import re
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView, QButtonGroup, QCheckBox, QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
@@ -153,12 +153,19 @@ class ConnectPage(Page):
         lines.append(f"VTS에 만들어 둔 표정: <b>{len(ex)}개</b>" + ("" if ex else
                      " &nbsp;" + theme.span("← 자동으로 켤 표정이 없어요. VTS의 표정(Expression) 편집에서 먼저 만들어 주세요.", "bad")))
         ff = info.get("face_found")
-        if info.get("vbridger_found"):
-            lines.append(f"VBridger: <b>연결됨</b> (출력 {len(info.get('vbridger_inputs', []))}개) — 다음 단계에서 VBridger를 고르세요")
-        elif ff is True:
-            lines.append("얼굴 트래킹: <b>인식 중</b>")
-        elif ff is False:
-            lines.append("얼굴 트래킹: " + theme.span("얼굴이 안 보여요", "warn") + " (VTS에서 카메라/아이폰 트래킹을 켜 주세요)")
+        if info.get("vbridger_sending"):
+            lines.append(f"VBridger: <b>연결됨</b> (받는 값 {len(info.get('vbridger_inputs', []))}개) — 다음 단계에서 VBridger를 고르세요")
+        else:
+            used = info.get("vbridger_found")      # 연결한 적은 있지만 지금은 꺼져 있거나 보내지 않아요 (이름은 VTS에 남아요)
+            if used:
+                lines.append("VBridger: " + theme.span("값이 안 와요", "warn") +
+                             " (VBridger를 쓴다면 VBridger 화면의 얼굴이 움직이는지, Connect → Start Sending을 눌렀는지 본 뒤 "
+                             "[다시 확인하기]를 눌러 주세요)")
+            if ff is True:
+                lines.append("얼굴 트래킹: <b>인식 중</b>")
+            elif ff is False:
+                lines.append("얼굴 트래킹: " + theme.span("얼굴이 안 보여요", "warn") +
+                             f" ({'VTS 트래킹을 쓴다면 ' if used else ''}VTS에서 카메라/아이폰 트래킹을 켜 주세요)")
         self.status.setText("<br>".join(lines))
         self.ok = bool(info.get("model_loaded", True)) and bool(ex)
         self.wiz.update_nav()
@@ -222,13 +229,16 @@ class InputPage(Page):
 
     def enter(self):
         info = self.wiz.vts_info or {}
-        if info.get("vbridger_found"):
+        if info.get("vbridger_sending"):
             if not self._vb_auto:
                 self._vb_auto = True
                 self.r_vb.setChecked(True)
             self.warn.setText("VBridger가 연결돼 있어서 VBridger를 골라 뒀어요.")
-        elif info.get("vbridger_inputs"):
-            makers = sorted({by for n, by in info.get("custom_inputs", []) if n in info["vbridger_inputs"]})
+        elif info.get("vbridger_found"):
+            self.warn.setText("지금은 VBridger에서 값이 안 와요. VBridger를 쓰려면 VBridger에서 Connect → Start Sending을 누른 뒤 "
+                              "이전 단계에서 다시 확인하세요.")
+        elif info.get("vbridger_custom"):
+            makers = sorted({by for n, by in info.get("custom_inputs", []) if n in info["vbridger_custom"]})
             self.warn.setText(f"VBridger는 안 보이지만 다른 플러그인 값이 있어요 ({', '.join(makers)}). "
                               "VBridger를 쓰려면 VBridger에서 Connect → Start Sending을 누른 뒤 이전 단계에서 다시 확인하세요.")
         elif info and not info.get("inputs"):
@@ -241,7 +251,7 @@ class InputPage(Page):
     def on_next(self):
         src = "webcam" if self.r_cam.isChecked() else ("vbridger" if self.r_vb.isChecked() else "vts")
         info = self.wiz.vts_info or {}
-        if src == "vbridger" and info and not info.get("vbridger_inputs"):
+        if src == "vbridger" and info and not info.get("vbridger_custom"):
             QMessageBox.warning(self, "VBridger 값이 없어요",
                                 "VTS에서 VBridger 값을 찾지 못했어요.\n\n"
                                 "1. VBridger에서 'Connect'를 누르고 VTS에서 플러그인을 '허용'했는지\n"
@@ -365,6 +375,7 @@ class RecordPage(Page):
     done_text = "모든 표정을 녹화했어요! <b>[다음]</b>을 눌러 학습하세요."
     TARGET = {"neutral": 450, "talking": 450}
     DEFAULT_TARGET = 300
+    recounted = Signal()       # 입력을 켜면서 녹화 파일이 바뀜 (VBridger 설정이 달라졌을 때)
 
     def __init__(self, wiz):
         super().__init__(wiz)
@@ -483,8 +494,10 @@ class RecordPage(Page):
 
     def _failed(self, msg):
         self.preview.clear_image("입력을 열 수 없어요")
-        QMessageBox.warning(self, "입력 오류", msg.split("\n\n")[0] +
-                            "\n\n입력 방식(설정)이나 VTS 트래킹이 켜져 있는지 확인한 뒤 다시 시도해 주세요.")
+        msg = msg.split("\n\n")[0]
+        if "\n" not in msg:       # 두 줄이 넘는 오류에는 무엇을 하면 되는지가 이미 적혀 있어요
+            msg += "\n\n입력 방식(설정)이나 VTS 트래킹이 켜져 있는지 확인한 뒤 다시 시도해 주세요."
+        QMessageBox.warning(self, "입력 오류", msg)
 
     def leave(self):
         self.timer.stop()
@@ -557,15 +570,29 @@ class RecordPage(Page):
         self.big.setText("● 녹화 중"); theme.set_tone(self.big, "rec")
         self.worker.session.start(name)
 
+    def _recount(self, s):
+        """VBridger 설정이 바뀌어 새로 시작했거나 예전 녹화를 다시 불러왔어요: 목록을 다시 세고, 까닭을 안내문 위에 보여 줘요."""
+        self.counts = dict(s["counts"])
+        self._refresh_list()
+        first = next((i for i, st in enumerate(self.steps) if not self.done(st[0])), self.cur)
+        self.lst.setCurrentRow(first)
+        self._select(first)
+        tone = "ok" if any(self.counts.values()) else "warn"
+        self.lbl_inst.setText(f"{theme.span(s['notice'], tone, bold=True)}<br><br>{self.steps[first][2]}")
+        self.recounted.emit()
+
     def _snap(self, s):
         if not self.ready:
             self.ready = True
+            if s.get("notice"):
+                self._recount(s)
             if not (self.recording or self.count_left):
                 self.btn_start.setEnabled(True)
         self.counts = dict(s["counts"])
         badge = f"● REC  {self.steps[self.cur][0]}" if self.recording else ("NO FACE" if not s["face"] else "")
         self.preview.show_image(s["image"], badge, "rec" if self.recording else "faint")
-        self.face.setText("" if s["face"] else "얼굴이 안 보여요. 화면 정면을 봐 주세요. (얼굴이 안 보이는 동안은 녹화되지 않아요)")
+        why = s.get("why") or "얼굴이 안 보여요. 화면 정면을 봐 주세요."
+        self.face.setText("" if s["face"] else f"{why} (그동안은 녹화되지 않아요)")
         if self.recording:
             name = self.steps[self.cur][0]
             n = self.counts.get(name, 0)

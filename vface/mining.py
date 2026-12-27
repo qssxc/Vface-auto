@@ -8,6 +8,7 @@ from pathlib import Path
 from . import paths
 from .config import free_key, save_config
 from .features import WIN_EPS, head_indices, window_features
+from .inputs.vbridger import gone_names, has_face_values
 from .logs import AppError, log
 from .samples import load_segments, migrate_old_csv, samples_header_names
 from .training import build_dataset, load_model
@@ -35,6 +36,17 @@ def load_stream(sess_dir, names):
             face[i] = True
             F[i, idx] = [float(r[k]) for k in have]
     return F, face, mark, t
+
+
+def unlike_names(sess_dir, names):
+    """이 VBridger 방송 녹화의 값이 names와 크게 다른지: 웃음·눈·고개 값이 없거나(0.9.8까지의 녹화) 다른 VBridger 설정으로 녹화함.
+    없는 값을 0으로 채우면 이상한 얼굴이 돼서, 엉뚱한 후보가 나오거나 학습 데이터가 망가져요."""
+    if paths.SOURCE != "vbridger":
+        return False
+    with open(sess_dir / "frames.csv", newline="", encoding="utf-8") as f:
+        have = next(csv.reader(f), [])
+    no_face = has_face_values(names) and not has_face_values(have)
+    return no_face or bool(gone_names(names, have))
 
 
 def face_runs(face):
@@ -276,6 +288,16 @@ def mine(cfg, sessions=None, open_browser=True):
         all_sess = [p for p in all_sess if p.name in sessions]
     if not all_sess:
         raise AppError("방송 녹화가 없어요. 먼저 [방송 녹화]나 [실행 + 방송 녹화]로 녹화하세요.")
+    segs, seg_names = load_segments()
+    if seg_names != names:
+        raise AppError("학습한 뒤에 녹화하는 값이 바뀌었어요. [학습]을 다시 한 다음 후보를 찾아 주세요.")
+    old = [p for p in all_sess if unlike_names(p, names)]
+    all_sess = [p for p in all_sess if p not in old]
+    if not all_sess:
+        raise AppError("고른 방송 녹화는 예전 버전이나 다른 VBridger 설정으로 녹화한 거라 지금 모델로 볼 수 없어요. "
+                       "방송 녹화를 새로 해 주세요.")
+    if old:
+        log(f"[안내] 예전 버전이나 다른 VBridger 설정으로 녹화한 방송 {len(old)}개는 빼고 찾아요: {', '.join(p.name for p in old)}")
     applied = set(load_applied()["ids"])
 
     # 새로움 특징: 머리 방향·위치 값은 빼요 (머리만 돌려도 '새 표정'이 되지 않게)
@@ -284,7 +306,6 @@ def mine(cfg, sessions=None, open_browser=True):
     keep = [i for i in range(k) if i not in hix]
     cols = keep + [k + i for i in keep]
     rng = random.Random(0)
-    segs, _ = load_segments()
     Xk = build_dataset(segs, cfg, w0, False, rng, names)[0][:, cols]
     scaler = StandardScaler().fit(Xk)
     sub = lambda A, n: A[np.random.default_rng(0).choice(len(A), n, replace=False)] if len(A) > n else A
@@ -517,7 +538,7 @@ def apply_review(cfg, path):
     with open(paths.DATA_PATH, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             next_seg = max(next_seg, int(row["segment"]) + 1)
-    cache, counts, skipped = {}, {}, 0
+    cache, counts, skipped, unlike = {}, {}, 0, 0
     extra_before = float(cfg["input"].get("vbridger_still_sec", 1.0)) if paths.SOURCE == "vbridger" else 0.0
     with open(paths.DATA_PATH, "a", newline="", encoding="utf-8") as f:
         wr = csv.writer(f)
@@ -530,8 +551,15 @@ def apply_review(cfg, path):
                 log(f"[경고] 방송 녹화를 찾을 수 없어 건너뜀: {d['session']}")
                 continue
             if d["session"] not in cache:
-                F, face, _, t = load_stream(sess, names)
-                cache[d["session"]] = (F, usable_mask(F, face, t, cfg["mine"], extra_before))   # 얼굴 놓침 앞뒤는 빼요
+                cache[d["session"]] = None
+                if unlike_names(sess, names):
+                    unlike += 1
+                    log(f"[경고] 예전 버전이나 다른 VBridger 설정으로 녹화한 방송이라 건너뜀: {d['session']}")
+                else:
+                    F, face, _, t = load_stream(sess, names)
+                    cache[d["session"]] = (F, usable_mask(F, face, t, cfg["mine"], extra_before))   # 얼굴 놓침 앞뒤는 빼요
+            if cache[d["session"]] is None:
+                continue
             F, ok = cache[d["session"]]
             n = 0
             for i in range(d["start"], min(d["end"], len(F))):
@@ -541,6 +569,10 @@ def apply_review(cfg, path):
             next_seg += 1
             counts[d["label"]] = counts.get(d["label"], 0) + n
             done.add(d["id"])
+
+    if unlike and not counts:
+        raise AppError("검토한 방송은 예전 버전이나 다른 VBridger 설정으로 녹화한 거라 학습 데이터에 넣지 않았어요.\n"
+                       "방송 녹화를 새로 하고 후보를 다시 찾아 주세요.")
 
     known = {l["name"] for l in cfg["labels"]}
     added = []
