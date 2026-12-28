@@ -1,7 +1,7 @@
 # Vface-auto 설계서
 
 > 대상 버전: **0.9.7-beta** (`vface/paths.py`의 `APP_VERSION`) · 모델 형식 버전 3 (`MODEL_VERSION`)
-> 이 문서는 "왜 이렇게 만들었는지"와 "어디를 고치면 되는지"를 적어요. 사용법은 README.md, 테스터 안내는 TESTER_GUIDE.md를 봐요.
+> 이 문서는 "왜 이렇게 만들었는지"와 "어디를 고치면 되는지"를 적어요. 사용법은 README.md를 봐요.
 
 ---
 
@@ -381,7 +381,7 @@ GUI 버튼과 전역 단축키는 세션의 **명령 큐**에 넣고, 세션이 
 ## 13. 패키징과 배포
 - PyInstaller onedir (`packaging/vts_auto.spec`): `VTSAutoExpression.exe`(GUI)와 `vts_auto_cli.exe`(CLI)를 한 폴더에.
 - 윈도우 exe는 시작할 때 `winlibs.preload()`로 scikit-learn DLL을 먼저 올려요. Qt·OpenCV·MediaPipe를 먼저 올린 뒤 scikit-learn을 부르면 PC에 따라 `vcomp140.dll` 오류가 나기 때문이에요.
-- GitHub Actions (`.github/workflows/build-windows.yml`, 태그 `v*` 또는 수동 실행, Python 3.11): 설치 → 빌드 → README·테스터 안내 넣기 → `selftest` → GUI 스모크(창을 띄워 스크린샷 저장 후 종료) → 로그·스크린샷·exe 아티팩트.
+- GitHub Actions (`.github/workflows/build-windows.yml`, 태그 `v*` 또는 수동 실행, Python 3.11): 설치 → 빌드 → README 넣기 → `selftest` → GUI 스모크(창을 띄워 스크린샷 저장 후 종료) → 로그·스크린샷·exe 아티팩트.
 - 배포 방식: 테스터에게 `0.9.x-beta` 폴더를 나눠 주고 **도움말 → 문제 보고용 정보 복사**로 피드백을 받아요.
 
 ---

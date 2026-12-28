@@ -33,7 +33,7 @@
 1. **GitHub에서 자동 빌드 (추천)**: 이 폴더를 GitHub 저장소에 올리고 **Actions → Build Windows exe → Run workflow**를 누르면, 몇 분 뒤 **Artifacts**에서 `VTSAutoExpression-windows`를 받을 수 있어요. `v1.0` 같은 태그를 푸시해도 자동으로 빌드돼요. 빌드가 끝나면 점검(`selftest`)과 GUI 실행 확인 스크린샷까지 자동으로 해요.
 2. **내 PC에서 빌드**: Python 3.11을 설치하고(설치할 때 "Add python.exe to PATH" 체크) `packaging\build_windows.bat`를 더블클릭하세요. `dist\VTSAutoExpression\` 폴더와 zip이 만들어져요.
 
-받은 폴더 안의 **`VTSAutoExpression.exe`**를 실행하면 돼요. 테스터에게는 zip과 함께 들어 있는 **`TESTER_GUIDE.md`**(테스터 안내)를 같이 보내 주세요.
+받은 폴더 안의 **`VTSAutoExpression.exe`**를 실행하면 돼요.
 > 배포용 빌드에는 `config.json`을 넣지 않아요. 내 모델용 설정이 테스터에게 가지 않고, 테스터는 기본값에서 시작해서 마법사로 자기 모델에 맞게 설정해요. 설정(`config.json`)과 데이터(`data\`)는 exe 옆에 저장돼요. 명령줄 버전은 같은 폴더의 `vts_auto_cli.exe`예요.
 > 폴더 크기는 600MB 정도예요 (MediaPipe·Qt·scikit-learn 포함).
 

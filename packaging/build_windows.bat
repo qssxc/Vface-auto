@@ -18,7 +18,6 @@ pip install -r requirements.txt pyinstaller || goto :fail
 echo [3/4] Building exe...
 pyinstaller packaging\vts_auto.spec --noconfirm --distpath dist --workpath build || goto :fail
 REM config.json is NOT copied: testers start from defaults and the setup wizard configures their own model
-copy /Y TESTER_GUIDE.md dist\VTSAutoExpression\ >nul
 copy /Y README.md dist\VTSAutoExpression\ >nul
 
 echo [4/4] Self test...

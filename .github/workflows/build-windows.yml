@@ -20,11 +20,10 @@ jobs:
           pip install -r requirements.txt pyinstaller
       - name: Build
         run: pyinstaller packaging/vts_auto.spec --noconfirm --distpath dist --workpath build
-      - name: Add README and tester guide
+      - name: Add README
         # config.json은 넣지 않아요: 테스터는 기본값에서 시작해서 마법사로 자기 모델에 맞게 설정해요
         run: |
           copy README.md dist\VTSAutoExpression\
-          copy TESTER_GUIDE.md dist\VTSAutoExpression\
         shell: cmd
       - name: Self test
         run: dist\VTSAutoExpression\vts_auto_cli.exe selftest
