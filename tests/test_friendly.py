@@ -44,7 +44,7 @@ w._on_vts_status({"ok": True}); pump()
 
 # 2) 빈 화면 안내
 check("녹화하러 가기" in w.lbl_run_hint.text() and not w.lbl_run_hint.isHidden(), "실행 탭: 녹화부터 하라는 안내")
-check(w.bars_prob.empty_text.startswith("[▶ 시작]"), "실행 탭: 빈 막대 대신 안내 문구")
+check("[▶ 시작]" in w.bars_prob.empty_text, "실행 탭: 빈 막대 대신 안내 문구")
 check(not w.lbl_mine_empty.isHidden() and not w.btn_mine.isEnabled(), "방송 후보: 녹화 없음 안내, [후보 찾기] 꺼짐")
 w.tabs.setCurrentWidget(w.tab_mine); w.stream_seg.set_current(1); pump()
 w.lbl_mine_empty.linkActivated.emit("stream"); pump()

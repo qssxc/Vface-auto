@@ -1,4 +1,4 @@
-"""메인 창: 첫 실행이면 마법사 자동 열기 → '테스트 해보기'로 끝내면 실행 탭에서 테스트 시작"""
+"""메인 창: 첫 실행이면 마법사 자동 열기 → '연습해 보기'로 끝내면 실행 탭에서 연습 시작"""
 import os, sys, json, time
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from helpers import *

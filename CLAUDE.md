@@ -5,7 +5,7 @@ Claude Code가 이 저장소에서 작업할 때 읽는 안내예요. claude.ai 
 ## 무엇인가
 VTube Studio(VTS)용 도구. 사용자의 얼굴 입력을 학습해서 VTS 표정/핫키 on/off와 꼬리·귀 같은 파라미터를
 버튼 대신 자동으로 움직여요. 개발자는 방송인이 아니라서 테스터(버튼 대신 자동화가 필요한 VTuber)에게
-`0.9.x-beta`로 배포하고 피드백을 받는 중이에요. 저장소 이름: Vface-auto. 현재 버전: **0.9.9-beta** (`vface/paths.py`의 APP_VERSION, README 변경 기록과 같이 올려요).
+`0.9.x-beta`로 배포하고 피드백을 받는 중이에요. 저장소 이름: Vface-auto. 현재 버전: **0.9.10-beta** (`vface/paths.py`의 APP_VERSION, README 변경 기록과 같이 올려요).
 
 ## 사용자와 말하는 방식
 - 사용자는 한국어로 대화해요. 답변, UI 문구, 로그, 주석, 문서는 모두 **쉬운 한국어 해요체**로.
@@ -28,7 +28,8 @@ vface/            코어 (기능별): paths, logs, config, features, vts_api, vt
                   winlibs (윈도우 exe 시작 시 Qt보다 먼저 scikit-learn DLL(vcomp140 등)을 올려 둠 — GUI·CLI 입구 맨 앞에서 불러요)
 review_template.html  방송 후보 검토 페이지
 packaging/        vts_auto.spec (PyInstaller onedir, GUI+CLI), build_windows.bat
-.github/workflows/build-windows.yml  태그 v* 또는 수동 실행 → selftest → GUI 스모크(스크린샷) → 아티팩트
+.github/workflows/build-windows.yml  태그 v* 또는 수동 실행 → selftest → GUI 스모크(스크린샷) → 아티팩트 → check-download(올린 것을 다시 받아 점검).
+                  upload-artifact는 점(.) 폴더를 기본으로 빼요 → include-hidden-files를 지우면 sklearn/.libs가 빠져 학습이 안 돼요
 tests/            가짜 입력 + 가짜 VTS 서버(mock_vts.py)로 돌리는 테스트 (tests/README.md에 순서)
 ```
 **규칙:** vface 안에서는 바뀌는 값을 `from .paths import SOURCE`처럼 복사해 오지 말고 `paths.SOURCE`로 읽어요.
@@ -57,6 +58,8 @@ GUI에서 색을 `"#2e9e5b"`나 `setStyleSheet`로 직접 쓰지 말고 `gui_the
   커스텀 이름이 절반 이상 없으면 VBridger 설정이 바뀐 것(NamesChanged): 실행·방송 녹화는 멈추고 안내, 표정 녹화는 open_to_record가
   예전 녹화를 samples_old….csv로 따로 두고(지우지 않음) 새로 시작, 설정을 되돌리면 그 녹화를 다시 써요.
   VBridger는 연결할 때마다 커스텀 입력을 지우고 1초쯤 뒤 다시 만들어요 → 값이 없다고 바로 판단하지 않고 기다려요(SETTLE_SEC, RECONNECT_SEC).
+- VTS 연결(vts_api.poll_events)은 기다리면 안 돼요: ping 같은 제어 신호도 recv_data(control_frame=True)로 받아 바로 돌아와요
+  (그냥 recv()는 다음 메시지까지 최대 10초 막혀서 감지가 멈춰요. test_vts_ping이 검사).
 - VTS 플러그인 이름·개발자 이름은 3~32자(plugin_ids가 보정). 기본 개발자 이름 "Vface-auto".
 - 방송 후보 찾기(mining): 끊김 앞뒤·값 멈춘 구간 버리기 → 시간 창 특징 → 에피소드(w/2 지연 보정, 최대 길이) → 후보 +
   새 패턴(머리 값 제외, 머리 크게 움직인 구간·방송의 '평소 얼굴' 제외, 새로움 기준은 녹화를 구간 단위로 떼어 잼) →

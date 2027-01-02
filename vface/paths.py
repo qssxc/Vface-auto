@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 
-APP_VERSION = "0.9.9-beta"
+APP_VERSION = "0.9.10-beta"
 MODEL_VERSION = 4   # 4: 창 길이를 초(window_sec)로도 저장
 
 # ----------------------------------------------------------------------------

@@ -196,7 +196,7 @@ def judge_row(row):
     """검증 결과 한 줄 → {level: good/fair/weak/none, tone, icon, word, advice}"""
     if row is None or row.get("recall") is None:
         return {"level": "none", "tone": "ok", "icon": "✓", "word": "학습했어요",
-                "advice": "검증할 데이터가 부족해서 점수는 없어요. 실행 탭에서 테스트로 확인해 보세요."}
+                "advice": "검증할 데이터가 부족해서 점수는 없어요. [▶ 시작]하기 전에 ‘연습’으로 확인해 보세요."}
     rec = row["recall"] or 0
     fp = max(row.get("fp_talking") or 0, row.get("fp_other") or 0)
     if rec >= GOOD[0] and fp <= GOOD[1]:
@@ -353,9 +353,11 @@ FRIENDLY = [
      "포트 번호를 바꿨다면 [설정] → 고급에서 같은 번호로 맞춰 주세요."),
     (("vcomp140", "Failed to load dynlib", "DLL load failed"),
      "학습에 필요한 윈도우 구성 요소를 불러오지 못했어요.",
-     "1) 'Microsoft Visual C++ 재배포 가능 패키지(x64)'를 설치하고 프로그램을 다시 켜 주세요: "
+     "1) 프로그램 파일이 빠졌을 수 있어요. 최신 버전 zip을 다시 받아서 새 폴더에 모두 풀어 주세요. "
+     "쓰던 config.json과 data 폴더를 새 폴더로 옮기면 녹화와 설정을 이어서 쓸 수 있어요.  "
+     "2) 그래도 같으면 'Microsoft Visual C++ 재배포 가능 패키지(x64)'를 설치하고 다시 켜 주세요: "
      "https://aka.ms/vs/17/release/vc_redist.x64.exe  "
-     "2) 그래도 같으면 도움말 → [문제 보고용 정보 복사] 내용을 보내 주세요."),
+     "3) 그래도 같으면 도움말 → [문제 보고용 정보 복사] 내용을 보내 주세요."),
     (("developer name", "plugin name"),
      "VTube Studio가 이 도구의 플러그인 이름을 거부했어요.",
      "[설정] → 고급 설정의 JSON에서 \"vts\"의 plugin_name·plugin_developer가 3~32자인지 확인해 주세요. "

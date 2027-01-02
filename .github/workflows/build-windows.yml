@@ -60,3 +60,25 @@ jobs:
         with:
           name: VTSAutoExpression-windows
           path: dist/VTSAutoExpression
+          # 점(.)으로 시작하는 폴더는 기본으로 빠져요. _internal\sklearn\.libs(vcomp140.dll 등)가 없으면 학습이 안 돼요
+          include-hidden-files: true
+          if-no-files-found: error
+
+  check-download:
+    # 테스터가 받는 것과 똑같이, 올린 파일을 새 컴퓨터에서 다시 내려받아 점검해요 (올리면서 빠진 파일을 잡아요)
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: VTSAutoExpression-windows
+          path: app
+      - name: Training DLLs are in the zip
+        run: |
+          if not exist app\_internal\sklearn\.libs\vcomp140.dll (echo [FAIL] vcomp140.dll & exit /b 1)
+          if not exist app\_internal\sklearn\.libs\msvcp140.dll (echo [FAIL] msvcp140.dll & exit /b 1)
+          echo [OK] sklearn\.libs
+        shell: cmd
+      - name: Self test (downloaded files)
+        run: app\vts_auto_cli.exe selftest
+        shell: cmd

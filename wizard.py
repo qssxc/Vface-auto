@@ -719,14 +719,15 @@ class DonePage(Page):
         super().__init__(wiz)
         v = QVBoxLayout(self)
         v.addWidget(big("준비됐어요! 🎉", 20))
-        v.addWidget(para("먼저 <b>테스트</b>로 표정이 잘 잡히는지 확인해 보세요. 테스트에서는 VTS 표정이 실제로 바뀌지 않고, "
-                         "화면의 막대만 움직여요. 막대가 <b>빨간 선</b>을 넘으면 그 표정이 켜지는 거예요."))
+        v.addWidget(para("먼저 <b>연습</b>으로 표정이 잘 잡히는지 확인해 보세요. 연습에서는 VTS 표정이 실제로 바뀌지 않고, "
+                         "화면의 막대만 움직여요. 막대가 <b>빨간 선</b>을 넘으면 그 표정이 켜지는 거예요.<br>"
+                         "잘 잡히면 <b>[실제로 실행하기]</b>를 누르세요. 그때부터 VTS 표정이 바뀌어요."))
         v.addSpacing(8)
         self.tips = para("", "body")
         v.addWidget(card(self.tips))
         v.addSpacing(10)
         row = QHBoxLayout()
-        self.b_test = QPushButton("테스트 해보기  (VTS 표정은 안 바뀌어요)"); self.b_test.setMinimumHeight(44)
+        self.b_test = QPushButton("연습해 보기  (VTS 표정은 안 바뀌어요)"); self.b_test.setMinimumHeight(44)
         self.b_run = QPushButton("바로 실행하기"); self.b_run.setMinimumHeight(44)
         self.b_close = QPushButton("닫기"); self.b_close.setMinimumHeight(44)
         f = self.b_test.font(); f.setBold(True); self.b_test.setFont(f)
@@ -742,7 +743,7 @@ class DonePage(Page):
 # ----------------------------------------------------------------------------
 def _done_enter(self):
     hk = self.wiz.cfg.get("hotkeys", {})
-    lines = []
+    lines = ["• 방송할 때마다 위쪽 <b>[▶ 시작]</b>을 누르고, <b>방송하는 동안 이 프로그램을 켜 두세요</b>. 창은 최소화해도 돼요"]
     if hk.get("enabled", True) and hk.get("pause"):
         lines.append(f"• 방송 중 갑자기 멈추고 싶으면 <b>{pretty_combo(hk['pause'])}</b> (일시정지)")
     if hk.get("enabled", True) and hk.get("release_all"):

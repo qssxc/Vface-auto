@@ -29,6 +29,8 @@ python tests/test_theme.py         # 화면 테마(밝게/어둡게) 전환·저
 python tests/test_layout.py        # 탭 순서, 녹화·학습/방송 묶음, 로그 접기, "다음 할 일" 안내 (학습까지 해서 1분쯤)
 python tests/test_friendly.py      # 학습 결과 판정(좋아요/괜찮아요/더 녹화), 설정 바로 저장, 빈 화면 안내
 python tests/test_run_options.py   # 실행 옵션: [표정 켜고 끄기] 하나로(시작 전·실행 중·단축키), [★ 표시]는 방송 녹화 중에만 (test_webcam_live 다음에)
+python tests/test_practice.py     # 연습 → [실제로 실행하기], 방송 중 안내, 어느 탭에서든 [시작/정지], 바꾼 설정으로 시작
+python tests/test_vts_ping.py     # VTS가 연결 확인 신호(ping)를 보내도 감지가 멈추지 않는지
 python tests/test_mini.py          # 방송용 작은 창·트레이: 기본 꺼짐, 켜면 실행 상태를 따라가고 버튼이 동작하는지, 긴 글이 안 잘리는지
 python tests/test_glyph.py         # 얼굴 스켈레톤 그림: 값에 따른 모양, 썸네일 크기, 얼굴 없음, 테마 색
 python tests/test_record_drop.py   # 녹화 중 입력이 끊겨도 녹화 화면이 멈추지 않고, 다시 켜면 이어서 녹화되는지
@@ -46,3 +48,5 @@ py -3.13 -m venv .venv-test
 .venv-test\Scripts\python -m pip install -r requirements.txt websockets
 ```
 테스트 데이터는 `/tmp/app_webcam`, `/tmp/app_vts`, `/tmp/app_vbridger`, `/tmp/app_minef`, `/tmp/app_timing`에 만들어져요.
+
+가짜 VTS의 8001 포트나 같은 `app_…` 폴더를 쓰는 테스트끼리는 동시에 돌리지 마세요. 나머지는 여러 개를 한꺼번에 돌려도 돼요.

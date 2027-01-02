@@ -196,6 +196,7 @@ class LiveSession(_BaseSession):
         self.pranges = self.motions.ranges()
         if not groups and not self.pranges:
             raise AppError("켜고 끌 표정도, 움직일 파라미터(motions)도 없어요. 설정을 확인하세요.")
+        self.dry = bool(dry_run)          # 연습: VTS에 연결하지 않고 막대만
         self.triggers_on = bool(groups) and not params_only and bool(cfg.get("triggers_enabled", True))
         self.engine = TriggerEngine(groups, cfg["detection"], trigger_settings(cfg))
         self.window = OnlineWindow(bundle["window_sec"])
@@ -309,7 +310,7 @@ class LiveSession(_BaseSession):
         return {"image": img, "face": feat is not None, "why": getattr(self.src, "why", ""), "probs": dict(self.disp),
                 "trigger_probs": dict(self.engine.probs), "groups": {g: list(m) for g, m in self.engine.groups.items()},
                 "active": self.engine.active_labels(), "blocked": blocked, "values": values,
-                "pranges": self.pranges, "paused": self.paused, "triggers_on": self.triggers_on,
+                "pranges": self.pranges, "paused": self.paused, "triggers_on": self.triggers_on, "dry": self.dry,
                 "logging": self.logger is not None, "marks": self.logger.marks if self.logger else 0,
                 "fps": self.fps, "on_threshold": self.cfg["detection"]["on_threshold"],
                 "on_thresholds": dict(self.engine.on_th)}

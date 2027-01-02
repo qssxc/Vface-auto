@@ -53,13 +53,21 @@ class VTSClient:
 
     def poll_events(self):
         """기다리지 않고, 쌓인 이벤트를 꺼내요."""
+        import websocket
         with self.lock:
             try:
+                self.ws.settimeout(0.5)     # 메시지가 반쯤 왔을 때만 잠깐 기다려요 (request는 스스로 다시 정해요)
                 while True:
                     r, _, _ = select.select([self.ws.sock], [], [], 0)
                     if not r:
                         break
-                    self._take(json.loads(self.ws.recv()))
+                    # control_frame=True: 연결 확인 신호(ping)에 답만 하고 바로 돌아와요.
+                    # 그냥 recv()는 그다음 메시지가 올 때까지 기다려서, 그동안 표정 감지가 통째로 멈췄어요
+                    op, data = self.ws.recv_data(control_frame=True)
+                    if op == websocket.ABNF.OPCODE_TEXT:
+                        self._take(json.loads(data))
+                    elif op == websocket.ABNF.OPCODE_CLOSE:
+                        break
             except Exception:
                 pass
             out, self.events = self.events, []

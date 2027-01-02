@@ -12,8 +12,9 @@ DEFAULT_INPUTS = set("""FaceAngleX FaceAngleY FaceAngleZ FacePositionX FacePosit
 
 
 class MockVTS:
-    def __init__(self, port=8001):
+    def __init__(self, port=8001, ping=20):
         self.port = port
+        self.ping = ping                   # 연결 확인 신호(ping)를 보내는 간격(초)
         self.expr = {}                     # file -> active
         self.hotkeys = []                  # [{name, hotkeyID, type, file}]
         self.params = {}
@@ -32,7 +33,7 @@ class MockVTS:
         import websockets
         async def main():
             self.loop = asyncio.get_running_loop()
-            async with websockets.serve(self._handler, "localhost", self.port):
+            async with websockets.serve(self._handler, "localhost", self.port, ping_interval=self.ping):
                 await asyncio.Future()
         asyncio.run(main())
 

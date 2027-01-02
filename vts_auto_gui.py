@@ -31,6 +31,11 @@ ACTION_LABELS = {"pause": "일시정지", "mark": "표시", "release_all": "모�
 # 막대 색은 gui_theme의 이름으로: bar / bar_active / bar_driver / bar_block / bar_param
 
 
+def short_list(names, n=4):
+    """이름 몇 개만 보여 주고 나머지는 '외 N개'로"""
+    return ", ".join(names[:n]) + (f" 외 {len(names) - n}개" if len(names) > n else "")
+
+
 class BarList(QWidget):
     """이름 + 막대 목록. mode='prob'(0~1, 기준선) 또는 'param'(가운데 기준 ±). 색은 테마 이름 (bar, bar_active …)"""
 
@@ -104,6 +109,8 @@ class MainWindow(QMainWindow):
         self.mini = None        # 방송용 작은 창 (설정에서 켰을 때만)
         self.tray = None        # 알림 영역 아이콘 (설정에서 켰을 때만)
         self._run_state = ("멈춤", "", "", False)
+        self.practice = None    # 마지막 연습: {"seen": 켜진 표정, "all": 켤 수 있는 표정, "ran": 시작했는지}
+        self._go_real = False   # 연습이 멈추면 바로 실제로 시작
         self._build()
         self.reload_config()
         self.start_tab()
@@ -143,7 +150,14 @@ class MainWindow(QMainWindow):
         nb = QHBoxLayout(self.next_bar); nb.setContentsMargins(10, 5, 10, 5)
         self.lbl_next = QLabel(); self.lbl_next.setTextFormat(Qt.RichText)
         self.lbl_next.linkActivated.connect(self._next_clicked)
+        self.lbl_next.setWordWrap(True)
         nb.addWidget(self.lbl_next, 1)
+        # 방송할 때마다 쓰는 버튼이라 어느 탭에서든 같은 자리에 둬요
+        self.btn_run = QPushButton("▶ 시작"); self.btn_run.setMinimumHeight(40); self.btn_run.setMinimumWidth(150)
+        f = self.btn_run.font(); f.setPointSize(11); f.setBold(True); self.btn_run.setFont(f)
+        self.btn_run.setEnabled(False)
+        self.btn_run.clicked.connect(self.run_clicked)
+        nb.addWidget(self.btn_run)
         v.addWidget(self.next_bar)
         self.next_step = None
 
@@ -191,10 +205,19 @@ class MainWindow(QMainWindow):
         self.run_status.setFont(f); side.addWidget(self.run_status)
         self.run_sub = theme.set_tone(QLabel(""), "muted"); self.run_sub.setWordWrap(True)
         side.addWidget(self.run_sub)
+        # 안내 카드: 연습 중 → [실제로 실행하기], 실행 중 → 방송하는 동안 켜 두기
+        self.guide = QFrame(); self.guide.setObjectName("card")
+        gv = QVBoxLayout(self.guide); gv.setContentsMargins(12, 10, 12, 10)
+        self.lbl_guide = QLabel(""); self.lbl_guide.setWordWrap(True)
+        f = self.lbl_guide.font(); f.setPointSize(11); f.setBold(True); self.lbl_guide.setFont(f)
+        self.lbl_guide_sub = note("", "body")
+        self.btn_real = QPushButton("실제로 실행하기 →"); self.btn_real.setMinimumHeight(40)
+        self.btn_real.clicked.connect(self.run_real)
+        for x in (self.lbl_guide, self.lbl_guide_sub, self.btn_real):
+            gv.addWidget(x)
+        self.guide.setVisible(False)
+        side.addWidget(self.guide)
         row = QHBoxLayout()
-        self.btn_run = QPushButton("▶ 시작"); self.btn_run.setMinimumHeight(34)
-        self.btn_run.clicked.connect(self.toggle_run)
-        row.addWidget(self.btn_run, 2)
         self.btn_pause = QPushButton("⏸ 일시정지")
         self.btn_release = QPushButton("■ 모두 끄기")
         self.btn_mark = QPushButton("★ 표시")
@@ -213,7 +236,8 @@ class MainWindow(QMainWindow):
         self.chk_log = QCheckBox("방송도 녹화")
         self.chk_log.setToolTip("실행하면서 방송 녹화도 해요. 나중에 [방송 녹화·후보] 탭에서 후보 찾기에 써요.")
         self.chk_dry = QCheckBox("연습 (VTS는 안 움직여요)")
-        self.chk_dry.setToolTip("VTS에 연결하지 않고 막대만 보면서 감지가 잘 되는지 확인해요.")
+        self.chk_dry.setToolTip("막대만 보면서 표정이 잘 잡히는지 확인해요. 방송할 때는 꺼 주세요.")
+        self.chk_dry.toggled.connect(lambda _on: self._render_next())
         for c in (self.chk_triggers, self.chk_log, self.chk_dry):
             opts.addWidget(c)
         opts.addStretch(1)
@@ -225,7 +249,7 @@ class MainWindow(QMainWindow):
         side.addWidget(hline())
         side.addWidget(QLabel("<b>표정</b>  (빨간 선 = 켜지는 기준)"))
         self.bars_prob = BarList("prob"); side.addWidget(self.bars_prob)
-        self.bars_prob.empty_text = "[▶ 시작]을 누르면 표정마다 막대가 움직여요"
+        self.bars_prob.empty_text = "위쪽 [▶ 시작]을 누르면 표정마다 막대가 움직여요"
         side.addWidget(QLabel("<b>파라미터</b>  (꼬리·귀 등)"))
         self.bars_param = BarList("param"); side.addWidget(self.bars_param)
         self.bars_param.empty_text = "꼬리·귀 움직임은 [① 표정·움직임] 탭에서 추가해요"
@@ -867,27 +891,32 @@ class MainWindow(QMainWindow):
         short = [n for n in ["neutral", "talking"] + det if counts.get(n, 0) < self.NEED_FRAMES]
         if short:
             shown = ["평소 얼굴" if n == "neutral" else "말하기" if n == "talking" else n for n in short]
-            return ("record", "warn", f"녹화가 부족해요: {', '.join(shown[:4])}" + (f" 외 {len(shown) - 4}개" if len(shown) > 4 else ""),
-                    "녹화하러 가기")
+            return ("record", "warn", f"녹화가 부족해요: {short_list(shown)}", "녹화하러 가기")
         mc, mt = self.model_chip
         if mc != "ok":
             return ("train", "warn", "녹화는 다 됐어요. 학습이 필요해요." if mc == "bad" else f"{mt}.", "학습하기")
-        return ("run", "ok", "준비됐어요!", "실행하러 가기")
+        return ("run", "ok", "준비됐어요! 방송할 때 [▶ 시작]을 누르고 켜 두세요.", "")
 
     def _render_next(self):
         step = getattr(self, "data_step", None)
         if step is None:
             return
-        live = bool(self.worker and self.worker.isRunning() and self.worker.kind == "live")
+        live = self._is_live()
+        dry = self.chk_dry.isChecked()
         st = self.vts_state
         vts_off = st is not None and not st.get("ok") and core.SOURCE != "webcam"
-        if live:
-            step = ("live", "accent", "▶ 실행 중이에요.", "")
+        if live and dry:
+            step = ("live", "accent", "연습 중이에요. VTS 표정은 아직 안 바뀌어요.", "실제로 실행하기")
+        elif live:
+            step = ("live", "ok", "▶ 실행 중이에요. 방송하는 동안 이 프로그램을 켜 두세요.", "")
         elif vts_off and step[0] != "train":     # 학습만 VTS 없이 할 수 있어요
             step = ("vts", "bad", "VTube Studio에 연결할 수 없어요. VTS를 켜고 ‘Start API’를 켜 주세요.", "방법 보기")
+        elif step[0] == "run" and dry:
+            step = ("run", "ok", "‘연습’이 켜져 있어요. 방송할 때는 실제로 실행해 주세요.", "실제로 실행하기")
         key, tone, text, btn = step
         self.next_step = key
-        # 실행 탭: 아직 준비가 안 됐으면 무엇부터 하면 되는지 (테스트로 켜 보는 건 막지 않아요)
+        href = "real" if key in ("live", "run") else key
+        # 실행 탭: 아직 준비가 안 됐으면 무엇부터 하면 되는지 (학습한 모델이 있으면 시작은 할 수 있어요)
         if key in ("live", "run"):
             self.lbl_run_hint.setText("")
         else:
@@ -897,8 +926,55 @@ class MainWindow(QMainWindow):
             self.lbl_run_hint.setText(lead + text
                                       + (f" &nbsp;→&nbsp; <a href='{key}'>[{btn}]</a>" if btn else ""))
         self.lbl_run_hint.setVisible(key not in ("live", "run"))
-        link = (f" &nbsp;→&nbsp; <a href='{key}' style='color:{theme.c('accent')}; font-weight:bold'>[{btn}]</a>" if btn else "")
-        self.lbl_next.setText(theme.span("다음 할 일:", "faint") + " " + theme.span(text, tone, bold=True) + link)
+        link = (f" &nbsp;→&nbsp; <a href='{href}' style='color:{theme.c('accent')}; font-weight:bold'>[{btn}]</a>" if btn else "")
+        self.lbl_next.setText(theme.span("지금:" if live else "다음 할 일:", "faint") + " " + theme.span(text, tone, bold=True) + link)
+        self._render_run_btn(live, dry)
+        self._render_guide(live, dry)
+
+    def _is_live(self):
+        return bool(self.worker and self.worker.isRunning() and self.worker.kind == "live")
+
+    def _render_run_btn(self, live, dry):
+        """위쪽 [▶ 시작] / [■ 정지]: 어느 탭에서든 같은 자리에 있어요. 학습한 모델이 없으면 누를 수 없어요."""
+        ready = live or (self.model_chip[0] != "bad" and bool(self._model_cache[1]))
+        self.btn_run.setText("■ 정지" if live else ("▶ 연습 시작" if dry else "▶ 시작"))
+        self.btn_run.setEnabled(ready)
+        self.btn_run.setToolTip("" if ready else "학습까지 끝나면 누를 수 있어요.")
+        # 강조 버튼은 한 화면에 하나만: 연습을 마쳤으면 [실제로 실행하기], 학습할 차례면 [학습 시작]
+        theme.set_flag(self.btn_run, "primary", self.next_step == "run" and not (dry and self.practice))
+        theme.set_flag(self.btn_train, "primary", self.data_step[0] == "train")
+
+    def _render_guide(self, live, dry):
+        """실행 탭의 안내 카드. 연습이면 [실제로 실행하기]로 이어 주고, 실행 중이면 방송 중에 어떻게 두면 되는지 알려요."""
+        p = self.practice if dry else None
+        if p and not live and not p["ran"]:      # 연결을 못 해서 시작도 못 했으면 이어 줄 게 없어요
+            p = None
+        self.guide.setVisible(bool(live or p))
+        self.btn_real.setVisible(bool(p))
+        if p:
+            seen, rest = p["seen"], [n for n in p["all"] if n not in p["seen"]]
+            if seen:
+                head, tone = "잘 인식돼요! 이제 실제로 켜 볼까요?", "ok"
+                sub = f"✓ 켜진 표정: {short_list(seen)}"
+                if rest:
+                    sub += f"\n○ 아직 안 켜진 표정: {short_list(rest)}" + (" (지어 보세요)" if live else "")
+            elif not live:
+                head, tone = "연습을 멈췄어요", ""
+                sub = "VTS 표정까지 바뀌게 하려면 [실제로 실행하기]를 누르세요."
+            elif p["all"] or not p["ran"]:
+                head, tone = "지금은 연습이에요", "accent"
+                sub = "표정을 지어서 막대가 빨간 선을 넘는지 보세요. VTS 표정은 아직 안 바뀌어요."
+            else:
+                head, tone = "지금은 연습이에요", "accent"
+                sub = "꼬리·귀 막대가 잘 움직이면 [실제로 실행하기]를 누르세요."
+            theme.set_flag(self.btn_real, "primary", bool(seen) or not live)
+        elif live:
+            head, tone = "방송하는 동안 이 프로그램을 켜 두세요", "ok"
+            sub = "창은 최소화해도 돼요. 방송이 끝나면 [■ 정지]를 누르거나 이 창을 닫으세요."
+        else:
+            return
+        self.lbl_guide.setText(head); theme.set_tone(self.lbl_guide, tone)
+        self.lbl_guide_sub.setText(sub)
 
     def _next_clicked(self, key):
         if key == "editor":
@@ -911,6 +987,10 @@ class MainWindow(QMainWindow):
             self.train()
         elif key == "run":
             self.tabs.setCurrentWidget(self.tab_run)
+        elif key == "real":
+            self.tabs.setCurrentWidget(self.tab_run)
+            if self.tabs.currentWidget() is self.tab_run:
+                self.run_real()
         elif key == "vts":
             self._chip_clicked("vts")
 
@@ -1064,7 +1144,6 @@ class MainWindow(QMainWindow):
     def _worker_finished(self):
         kind = self.worker.kind if self.worker else None
         self.worker = None
-        self.btn_run.setText("▶ 시작"); self.btn_run.setEnabled(True)
         for b in self.run_cmd_btns:
             b.setEnabled(False)
         self.btn_pause.setText("⏸ 일시정지")
@@ -1083,17 +1162,44 @@ class MainWindow(QMainWindow):
         if kind in ("record", "stream"):
             self.refresh_all()
         QTimer.singleShot(0, self._flush_settings)
+        if self._go_real:       # 연습 → [실제로 실행하기]: 연습이 다 멈춘 뒤에 시작해요
+            self._go_real = False
+            QTimer.singleShot(0, self._start_real)
+
+    def run_clicked(self):
+        """위쪽 [▶ 시작] / [■ 정지]. 시작하면 실행 탭을 보여 줘요 (탭을 못 옮기면 시작하지 않아요: 녹화 중, 저장 안 한 변경)."""
+        if not self._is_live():
+            self.tabs.setCurrentWidget(self.tab_run)
+            if self.tabs.currentWidget() is not self.tab_run:
+                return
+        self.toggle_run()
+
+    def run_real(self):
+        """[실제로 실행하기]: '연습'을 끄고 바로 시작해요. 연습이 돌고 있으면 멈춘 뒤에 이어서 시작해요."""
+        if self._is_live():
+            self._go_real = True
+            self._stop_worker()
+        else:
+            self._start_real()
+
+    def _start_real(self):
+        if getattr(self, "_down", False) or self._is_live():
+            return
+        self.chk_dry.setChecked(False)
+        self.toggle_run()
 
     def toggle_run(self):
         if self.worker and self.worker.kind == "live":
             self._stop_worker(); return
         if self.busy():
             return
+        if self._save_timer.isActive() and not self.save_settings():    # 방금 바꾼 설정까지 저장하고 시작해요
+            self.tabs.setCurrentWidget(self.tab_settings); return       # 잘못된 값은 설정 탭에 까닭이 나와요
         cfg = copy.deepcopy(self.cfg)
         cfg["triggers_enabled"] = self.chk_triggers.isChecked()
         dry, lg = self.chk_dry.isChecked(), self.chk_log.isChecked()
+        self.practice = {"seen": [], "all": [], "ran": False} if dry else None
         self._start_worker(lambda: core.LiveSession(cfg, dry_run=dry, log_stream=lg), "live", self.on_live)
-        self.btn_run.setText("■ 정지")
         self.btn_pause.setEnabled(True); self.btn_release.setEnabled(True)
         self.btn_mark.setEnabled(lg)
         for c in (self.chk_dry, self.chk_log):
@@ -1122,6 +1228,9 @@ class MainWindow(QMainWindow):
             st, col = "✋ 수동 조작 양보 중", "warn"
         else:
             st, col = "대기 중", "accent"
+        if s.get("dry"):
+            st = "[연습] " + st
+            self._practice_seen(s)
         self.run_status.setText(st); theme.set_tone(self.run_status, col)
         self.btn_pause.setText("▶ 다시 시작" if s["paused"] else "⏸ 일시정지")
         self.btn_mark.setEnabled(bool(s["logging"]))
@@ -1156,6 +1265,17 @@ class MainWindow(QMainWindow):
                 rows.append((f"{l}  [입력]", p, "bar_driver", None))
         self.bars_prob.set_rows(rows, s["on_threshold"])
         self.bars_param.set_rows([(k, v, *s["pranges"][k]) for k, v in s["values"].items()])
+
+    def _practice_seen(self, s):
+        """연습에서 한 번이라도 켜진 표정을 모아서 안내 카드에 보여 줘요 (바뀔 때만 다시 그려요)."""
+        p = self.practice
+        if p is None:
+            return
+        every = [l for m in s["groups"].values() for l in m] if s["triggers_on"] else []
+        new = [l for l in s["active"] if l not in p["seen"]]
+        if new or every != p["all"] or not p["ran"]:
+            p["seen"] += new; p["all"] = every; p["ran"] = True
+            self._render_guide(True, True)
 
     def toggle_stream(self):
         if self.worker and self.worker.kind == "stream":
@@ -1197,6 +1317,7 @@ class MainWindow(QMainWindow):
 
     def on_trained(self, res):
         self.train_result = res
+        self.practice = None        # 새로 학습했으니 지난 연습 결과는 안 맞아요
         self._render_train()
         self.tbl_eval.setRowCount(0)
         for row in res["rows"]:
@@ -1395,6 +1516,7 @@ class MainWindow(QMainWindow):
             self.vts_info = dlg.vts_info
             self.editor.vts_info = dlg.vts_info
         self.editor.dirty = False
+        self.practice = None
         self.reload_config()
         if dlg.result_action in ("test", "run"):
             self.tabs.setCurrentWidget(self.tab_run)
@@ -1407,6 +1529,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "_down", False):
             return
         self._down = True
+        self._go_real = False
         if self.watcher:
             self.watcher.stop(); self.watcher.wait(3000)
         if getattr(self, "_auto_task", None):

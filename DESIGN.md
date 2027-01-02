@@ -68,6 +68,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | 꼬리·귀 움직임, 파라미터 | motion |
 | 방송 녹화 / 방송 후보 | stream log, mining |
 | 수동 조작 양보 | manual guard |
+| 연습 (VTS 표정은 안 바뀜) / 실제로 실행 | 테스트, dry run |
 | 입력 (VTube Studio 트래킹 / VBridger) | source |
 
 ## 4. 구성 요소
@@ -79,9 +80,11 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | `card(w, soft=False)` | wizard | 묶어서 보여 줄 정보, 고르는 선택지 (soft = 덜 중요한 선택지) |
 | `hline()` | gui_common | 같은 화면 안에서 구역 나누기 |
 | `QGroupBox("…")` | 메인 창 | 설정 탭·학습 탭의 묶음 |
-| 강조 버튼 `setProperty("primary", True)` | 어디서나 | 한 화면에 하나만: 가장 권하는 다음 행동 |
+| 강조 버튼 `setProperty("primary", True)` | 어디서나 | 한 화면에 하나만: 가장 권하는 다음 행동. 상태에 따라 옮겨 다니면 `theme.set_flag(b, "primary", …)` ([▶ 시작] ↔ [학습 시작] ↔ [실제로 실행하기 →]) |
 | 상태 칩 (`_render_chips`) | 메인 창 위 | VTS 연결, 학습 상태, 입력. 누르면 자세한 안내 |
-| 다음 할 일 줄 (`_data_step` → `_render_next`) | 메인 창 위 (`nextbar`) | 지금 할 일 하나 + 바로 가는 링크. 순서: 실행 중 → VTS 꺼짐(학습 빼고) → 표정 없음 → 녹화 부족 → 학습 필요 → 준비됨. VBridger 녹화를 따로 둔 상태면(`core.rerecord_reason`) '녹화 부족' 대신 왜 다시 녹화하는지 알려요. 0.9.8까지의 녹화를 따로 뒀을 때는 예전 모델을 쓸 수 있으니 실행 탭에서 '준비가 안 됐어요'라고 하지 않아요 |
+| 다음 할 일 줄 (`_data_step` → `_render_next`) | 메인 창 위 (`nextbar`) | 지금 할 일 하나 + 바로 가는 링크 (실행 중에는 '지금:' + 상태). 순서: 실행 중 → VTS 꺼짐(학습 빼고) → 표정 없음 → 녹화 부족 → 학습 필요 → 준비됨. VBridger 녹화를 따로 둔 상태면(`core.rerecord_reason`) '녹화 부족' 대신 왜 다시 녹화하는지 알려요. 0.9.8까지의 녹화를 따로 뒀을 때는 예전 모델을 쓸 수 있으니 실행 탭에서 '준비가 안 됐어요'라고 하지 않아요 |
+| **[▶ 시작] / [■ 정지]** (`btn_run`, `_render_run_btn`) | 다음 할 일 줄 오른쪽 | 방송할 때마다 쓰는 버튼이라 어느 탭에서든 같은 자리에 하나만 둬요 (실행 탭에 또 두지 않아요). 학습한 모델이 없으면 꺼 두고, '연습'이 켜져 있으면 [▶ 연습 시작]. 시작하면 실행 탭으로 옮기고, 정지는 그 탭 그대로 (`run_clicked`). 작은 창·트레이는 `toggle_run`을 불러요 |
+| 안내 카드 (`guide`, `_render_guide`) | 실행 탭 | 연습 중: 표정이 하나라도 켜지면 "잘 인식돼요! 이제 실제로 켜 볼까요?" + 켜진/안 켜진 표정 + [실제로 실행하기 →](`run_real`: 연습을 끄고 바로 시작). 연습을 멈춰도 남아요. 실제 실행 중: 방송하는 동안 켜 두라는 안내 |
 | 녹화 화면의 까닭 안내 (`RecordPage._recount`) | 녹화·마법사 | 입력을 켜면서 녹화 파일이 바뀌었을 때(VBridger 설정) 목록을 다시 세고, 안내문 카드 맨 위에 까닭을 굵게 한 번 보여 줘요. 새로 녹화해야 하면 `warn`, 예전 녹화를 다시 불러왔으면 `ok` |
 | 얼굴 없음 안내 (스냅샷의 `why`) | 녹화·마법사, 실행, 방송 녹화 | 까닭을 알 때(VBridger에서 값이 안 옴 / 그대로임) 보여 줘요. 녹화 화면은 까닭과 할 일을 모두, 실행·방송 녹화의 상태 줄은 첫 문장만 "얼굴 없음 (…)"으로 (할 일은 아래 로그 줄에 나와요). 까닭을 모르면 "화면 정면을 봐 주세요" |
 | `Segments(guard)` | gui_common | 탭 안의 작은 탭 (녹화·학습, 방송 녹화·후보). guard가 False면 못 옮겨요 |
@@ -94,7 +97,7 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | `MotionCard` | 표정·움직임 탭 | 꼬리·귀 움직임 하나 (objectName `mcard`) |
 | `KeyCaptureEdit` | 설정 탭 | 단축키 입력 |
 | 학습 판정 `judge_row(row)` | gui_common | 검증 결과 한 줄 → 좋아요(✓, ok) / 괜찮아요(!, warn) / 더 녹화해 주세요(✗, bad) / 점수 없음. 마법사와 메인 창이 같이 써요. 기준은 `GOOD`(잡아냄 90%↑, 잘못 켜짐 5%↓), `FAIR`(75%↑, 12%↓) |
-| 빈 화면 안내 | 실행 탭 `lbl_run_hint`, 학습 화면 `lbl_train_head/sub`, 방송 후보 `lbl_mine_empty`, `BarList.empty_text` | 비어 있으면 "(없음)" 대신 무엇을 하면 되는지 + 바로 가는 링크 (`_next_clicked`의 키: editor/record/train/run/vts) |
+| 빈 화면 안내 | 실행 탭 `lbl_run_hint`, 학습 화면 `lbl_train_head/sub`, 방송 후보 `lbl_mine_empty`, `BarList.empty_text` | 비어 있으면 "(없음)" 대신 무엇을 하면 되는지 + 바로 가는 링크 (`_next_clicked`의 키: editor/record/train/run/real/vts) |
 
 - 큰 행동 버튼은 높이 34~44px(`setMinimumHeight`)로 맞춰요. 보조 버튼은 기본 높이를 써요.
 - 오래 걸리는 일(학습, 후보 찾기, 연결)은 `TaskWorker`로 돌리고, 도는 동안 버튼을 끄고 진행 중이라는 문구를 보여 줘요.
@@ -123,14 +126,15 @@ theme.qc("bar")                           # QPainter로 직접 그릴 때 QColor
 | 2 | 메인 창 구조: 탭 순서 변경, 녹화·학습 합치기, 방송 녹화를 방송 후보와 합치기, 로그 창 접기(오류 때 펼침), "다음 할 일" 안내 줄 (0.9.8-beta) | ✓ 완료 |
 | 3 | 방송용 작은 창: 항상 위 미니 창, 트레이(시작·멈춤). **둘 다 기본 꺼짐** (방송 캡처와 꼬일 수 있어요). 실행 옵션 정리: 표정 on/off를 실행 탭 체크 하나로 | ✓ 완료 |
 | 4 | 문구·결과: 학습 결과를 "좋아요 / 괜찮아요 / 더 녹화해 주세요"로, 설정 바로 저장, 빈 화면 안내 (0.9.9-beta) | ✓ 완료 |
-| 5 | (선택) 방송 후보: 다운로드 폴더의 review.json 자동 찾기 | 할 일 |
+| 5 | 베타 테스터 의견: 연습 → 실제 실행 이어 주기, 방송 중 안내, 어느 탭에서든 [시작/정지] (0.9.10-beta) | ✓ 완료 |
+| 6 | (선택) 방송 후보: 다운로드 폴더의 review.json 자동 찾기 | 할 일 |
 
 - 단계마다 PR 하나로 나눠요. 화면이 눈에 띄게 바뀌는 단계(2단계부터)에서는 버전(`vface/paths.py`의 APP_VERSION)과 README 변경 기록을 같이 올려요.
 - 남은 일: 창 제목 표시줄은 아직 어두운 테마를 따라가지 않아요. 잠깐 뜨는 안내 문구는 테마를 바꿔도 다음에 바뀔 때까지 예전 색이에요.
 
 ## 7. 확인 방법
 - 화면을 바꾸면 이 테스트를 돌려요: `test_gui`, `test_wizard`, `test_wizard_main`, `test_editor`, `test_status`, `test_shutdown`,
-  `test_early_log`, `test_theme`, `test_layout`, `test_friendly`, `test_glyph`, `test_mini` (순서는 tests/README.md).
+  `test_early_log`, `test_theme`, `test_layout`, `test_friendly`, `test_practice`, `test_glyph`, `test_mini` (순서는 tests/README.md).
 - 새 파일을 GUI에 추가하면 `tests/test_shutdown.py`의 복사 목록에도 넣어요.
 - 스크린샷을 밝게와 어둡게로 둘 다 확인해요. `test_theme`이 `임시폴더/app_theme/theme_*.png`에, `test_layout`이 `임시폴더/app_layout/layout_*.png`에 저장해요.
 - offscreen 화면에는 한글 글꼴이 없어서 글자가 네모로 보여요. 글자 잘림과 줄바꿈은 실제 윈도우에서 확인하거나,
